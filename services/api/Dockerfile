@@ -1,4 +1,4 @@
-FROM python:3.13-slim
+﻿FROM python:3.13-slim
 
 WORKDIR /app
 
@@ -8,6 +8,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 RUN useradd --create-home appuser
 
 COPY --chown=appuser:appuser main.py .
+COPY --chown=appuser:appuser auth.py .
+COPY --chown=appuser:appuser bootstrap_admin.py .
 COPY --chown=appuser:appuser alembic.ini .
 COPY --chown=appuser:appuser alembic/ ./alembic/
 
