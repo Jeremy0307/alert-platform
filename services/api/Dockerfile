@@ -10,6 +10,7 @@ RUN useradd --create-home appuser
 COPY --chown=appuser:appuser main.py .
 COPY --chown=appuser:appuser auth.py .
 COPY --chown=appuser:appuser users.py .
+COPY --chown=appuser:appuser messages.py .
 COPY --chown=appuser:appuser bootstrap_admin.py .
 COPY --chown=appuser:appuser alembic.ini .
 COPY --chown=appuser:appuser alembic/ ./alembic/
