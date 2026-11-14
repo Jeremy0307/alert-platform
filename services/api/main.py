@@ -1,11 +1,14 @@
-﻿import os
+﻿
+import os
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
+from uuid import UUID
 
 import psycopg
 from email_validator import EmailNotValidError
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, EmailStr, Field
 
 from auth import (
@@ -14,6 +17,13 @@ from auth import (
     get_session_user,
     revoke_session,
 )
+from users import (
+    create_user,
+    get_organization,
+    list_users,
+    update_user,
+)
+
 
 app = FastAPI(
     title="Alert Platform API",
@@ -24,6 +34,10 @@ app = FastAPI(
 
 bearer = HTTPBearer(auto_error=False)
 
+
+# ============================================================
+# MODELS
+# ============================================================
 
 class LoginRequest(BaseModel):
     email: EmailStr
@@ -43,6 +57,36 @@ class UserResponse(BaseModel):
     role: str
 
 
+class CreateUserRequest(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=12, max_length=1024)
+    role: Literal["admin", "viewer"] = "viewer"
+
+
+class UpdateUserRequest(BaseModel):
+    role: Literal["owner", "admin", "viewer"] | None = None
+    is_active: bool | None = None
+
+
+class OrganizationResponse(BaseModel):
+    id: UUID
+    name: str
+    created_at: datetime
+
+
+class ManagedUserResponse(BaseModel):
+    id: UUID
+    organization_id: UUID
+    email: str
+    role: str
+    is_active: bool
+    created_at: datetime
+
+
+# ============================================================
+# AUTHENTICATION / AUTHORIZATION
+# ============================================================
+
 def current_auth(
     credentials: Annotated[
         HTTPAuthorizationCredentials | None,
@@ -50,15 +94,45 @@ def current_auth(
     ],
 ):
     if credentials is None:
-        raise HTTPException(status_code=401, detail="Authentication required")
+        raise HTTPException(
+            status_code=401,
+            detail="Authentication required",
+        )
 
     user = get_session_user(credentials.credentials)
 
     if user is None:
-        raise HTTPException(status_code=401, detail="Invalid or expired session")
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or expired session",
+        )
 
     return user
 
+
+def require_admin(user=Depends(current_auth)):
+    if user["role"] not in ("owner", "admin"):
+        raise HTTPException(
+            status_code=403,
+            detail="Insufficient permissions",
+        )
+
+    return user
+
+
+def require_owner(user=Depends(current_auth)):
+    if user["role"] != "owner":
+        raise HTTPException(
+            status_code=403,
+            detail="Owner permissions required",
+        )
+
+    return user
+
+
+# ============================================================
+# HEALTH
+# ============================================================
 
 @app.get("/health")
 def health():
@@ -82,10 +156,17 @@ def database_health():
     }
 
 
+# ============================================================
+# AUTH ROUTES
+# ============================================================
+
 @app.post("/auth/login", response_model=LoginResponse)
 def login(payload: LoginRequest):
     try:
-        user = authenticate(payload.email, payload.password)
+        user = authenticate(
+            payload.email,
+            payload.password,
+        )
     except EmailNotValidError:
         user = None
 
@@ -123,3 +204,113 @@ def logout(
 ):
     revoke_session(credentials.credentials)
     return None
+
+
+# ============================================================
+# ORGANIZATION ROUTES
+# ============================================================
+
+@app.get(
+    "/organizations/me",
+    response_model=OrganizationResponse,
+)
+def organization_me(user=Depends(current_auth)):
+    organization = get_organization(
+        user["organization_id"],
+    )
+
+    if organization is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Organization not found",
+        )
+
+    return organization
+
+
+# ============================================================
+# USER ROUTES
+# ============================================================
+
+@app.get("/users/me", response_model=UserResponse)
+def users_me(user=Depends(current_auth)):
+    return me(user)
+
+
+@app.get(
+    "/users",
+    response_model=list[ManagedUserResponse],
+)
+def users_list(user=Depends(require_admin)):
+    return list_users(
+        user["organization_id"],
+    )
+
+
+@app.post(
+    "/users",
+    response_model=ManagedUserResponse,
+    status_code=201,
+)
+def users_create(
+    payload: CreateUserRequest,
+    user=Depends(require_admin),
+):
+    try:
+        return create_user(
+            user["organization_id"],
+            payload.email,
+            payload.password,
+            payload.role,
+        )
+
+    except UniqueViolation as exc:
+        raise HTTPException(
+            status_code=409,
+            detail="User already exists",
+        ) from exc
+
+
+@app.patch(
+    "/users/{user_id}",
+    response_model=ManagedUserResponse,
+)
+def users_update(
+    user_id: UUID,
+    payload: UpdateUserRequest,
+    user=Depends(require_owner),
+):
+    # Empêcher un propriétaire de supprimer ses propres droits.
+    if user_id == user["id"] and (
+        payload.is_active is False
+        or (
+            payload.role is not None
+            and payload.role != "owner"
+        )
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Cannot remove your own owner access",
+        )
+
+    try:
+        updated = update_user(
+            user["organization_id"],
+            user_id,
+            role=payload.role,
+            is_active=payload.is_active,
+        )
+
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail=str(exc),
+        ) from exc
+
+    if updated is None:
+        raise HTTPException(
+            status_code=404,
+            detail="User not found",
+        )
+
+    return updated
