@@ -314,3 +314,131 @@ def users_update(
         )
 
     return updated
+
+# ============================================================
+# MESSAGE ROUTES
+# ============================================================
+
+from messages import (
+    create_message,
+    get_message,
+    list_messages,
+    update_message,
+    publish_message,
+)
+
+
+class CreateMessageRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    body: str = Field(min_length=1, max_length=10000)
+    priority: Literal["info", "important", "urgent"] = "info"
+
+
+class UpdateMessageRequest(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+    body: str | None = Field(default=None, min_length=1, max_length=10000)
+    priority: Literal["info", "important", "urgent"] | None = None
+
+
+class MessageResponse(BaseModel):
+    id: UUID
+    organization_id: UUID
+    title: str
+    body: str
+    priority: Literal["info", "important", "urgent"]
+    status: Literal["draft", "published"]
+    created_at: datetime
+    published_at: datetime | None
+    created_by: UUID | None
+
+
+@app.post("/messages", response_model=MessageResponse, status_code=201)
+def messages_create(
+    payload: CreateMessageRequest,
+    user=Depends(require_admin),
+):
+    return create_message(
+        organization_id=user["organization_id"],
+        created_by=user["id"],
+        title=payload.title,
+        body=payload.body,
+        priority=payload.priority,
+    )
+
+
+@app.get("/messages", response_model=list[MessageResponse])
+def messages_list(user=Depends(current_auth)):
+    return list_messages(user["organization_id"])
+
+
+@app.get("/messages/{message_id}", response_model=MessageResponse)
+def messages_get(
+    message_id: UUID,
+    user=Depends(current_auth),
+):
+    message = get_message(user["organization_id"], message_id)
+
+    if message is None:
+        raise HTTPException(status_code=404, detail="Message not found")
+
+    return message
+
+
+@app.patch("/messages/{message_id}", response_model=MessageResponse)
+def messages_update(
+    message_id: UUID,
+    payload: UpdateMessageRequest,
+    user=Depends(require_admin),
+):
+    if not payload.model_fields_set:
+        raise HTTPException(status_code=422, detail="No fields supplied")
+
+    if any(
+        getattr(payload, field) is None
+        for field in payload.model_fields_set
+    ):
+        raise HTTPException(status_code=422, detail="Null values not allowed")
+
+    result, message = update_message(
+        organization_id=user["organization_id"],
+        message_id=message_id,
+        title=payload.title,
+        body=payload.body,
+        priority=payload.priority,
+    )
+
+    if result == "not_found":
+        raise HTTPException(status_code=404, detail="Message not found")
+
+    if result == "conflict":
+        raise HTTPException(
+            status_code=409,
+            detail="Published messages cannot be modified",
+        )
+
+    return message
+
+
+@app.post(
+    "/messages/{message_id}/publish",
+    response_model=MessageResponse,
+)
+def messages_publish(
+    message_id: UUID,
+    user=Depends(require_admin),
+):
+    result, message = publish_message(
+        user["organization_id"],
+        message_id,
+    )
+
+    if result == "not_found":
+        raise HTTPException(status_code=404, detail="Message not found")
+
+    if result == "conflict":
+        raise HTTPException(
+            status_code=409,
+            detail="Message already published",
+        )
+
+    return message
