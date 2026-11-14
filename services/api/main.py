@@ -1,4 +1,4 @@
-﻿
+
 import os
 from datetime import datetime
 from typing import Annotated, Literal
@@ -315,9 +315,168 @@ def users_update(
 
     return updated
 
+
+# ============================================================
+# DEVICE GROUP ROUTES
+# ============================================================
+
+from device_groups import (
+    create_device_group,
+    list_device_groups,
+    get_device_group,
+    list_group_devices,
+    add_group_device,
+    remove_group_device,
+)
+
+
+class CreateDeviceGroupRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+
+
+class DeviceGroupResponse(BaseModel):
+    id: UUID
+    organization_id: UUID
+    name: str
+    created_at: datetime
+
+
+@app.post(
+    "/device-groups",
+    response_model=DeviceGroupResponse,
+    status_code=201,
+)
+def device_groups_create(
+    payload: CreateDeviceGroupRequest,
+    user=Depends(require_admin),
+):
+    try:
+        return create_device_group(
+            organization_id=user["organization_id"],
+            name=payload.name,
+        )
+    except UniqueViolation as exc:
+        raise HTTPException(
+            status_code=409,
+            detail="Device group already exists",
+        ) from exc
+
+
+@app.get(
+    "/device-groups",
+    response_model=list[DeviceGroupResponse],
+)
+def device_groups_list(user=Depends(current_auth)):
+    return list_device_groups(user["organization_id"])
+
+
+@app.get(
+    "/device-groups/{group_id}",
+    response_model=DeviceGroupResponse,
+)
+def device_groups_get(
+    group_id: UUID,
+    user=Depends(current_auth),
+):
+    group = get_device_group(
+        user["organization_id"],
+        group_id,
+    )
+
+    if group is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Device group not found",
+        )
+
+    return group
+
+
+
+class AddGroupDeviceRequest(BaseModel):
+    device_id: UUID
+
+
+class GroupDeviceResponse(BaseModel):
+    id: UUID
+    organization_id: UUID
+    hostname: str
+    created_at: datetime
+    last_seen_at: datetime | None
+
+
+@app.get(
+    "/device-groups/{group_id}/devices",
+    response_model=list[GroupDeviceResponse],
+)
+def group_devices_list(
+    group_id: UUID,
+    user=Depends(current_auth),
+):
+    group = get_device_group(user["organization_id"], group_id)
+
+    if group is None:
+        raise HTTPException(status_code=404, detail="Device group not found")
+
+    return list_group_devices(user["organization_id"], group_id)
+
+
+@app.post(
+    "/device-groups/{group_id}/devices",
+    status_code=201,
+)
+def group_devices_add(
+    group_id: UUID,
+    payload: AddGroupDeviceRequest,
+    user=Depends(require_admin),
+):
+    result = add_group_device(
+        user["organization_id"],
+        group_id,
+        payload.device_id,
+    )
+
+    if result == "group_not_found":
+        raise HTTPException(status_code=404, detail="Device group not found")
+
+    if result == "device_not_found":
+        raise HTTPException(status_code=404, detail="Device not found")
+
+    if result == "already_member":
+        raise HTTPException(status_code=409, detail="Device already in group")
+
+    return {"status": "added"}
+
+
+@app.delete(
+    "/device-groups/{group_id}/devices/{device_id}",
+    status_code=204,
+)
+def group_devices_remove(
+    group_id: UUID,
+    device_id: UUID,
+    user=Depends(require_admin),
+):
+    result = remove_group_device(
+        user["organization_id"],
+        group_id,
+        device_id,
+    )
+
+    if result == "group_not_found":
+        raise HTTPException(status_code=404, detail="Device group not found")
+
+    if result == "not_member":
+        raise HTTPException(status_code=404, detail="Device not in group")
+
+    return None
+
+
 # ============================================================
 # MESSAGE ROUTES
 # ============================================================
+
+from message_targeting import configure_message_targets
 
 from messages import (
     create_message,
@@ -419,6 +578,43 @@ def messages_update(
     return message
 
 
+
+class ConfigureMessageTargetsRequest(BaseModel):
+    target_type: Literal["all", "groups", "devices"]
+    target_ids: list[UUID] = Field(default_factory=list)
+
+
+@app.put("/messages/{message_id}/targets")
+def messages_configure_targets(
+    message_id: UUID,
+    payload: ConfigureMessageTargetsRequest,
+    user=Depends(require_admin),
+):
+    result = configure_message_targets(
+        organization_id=user["organization_id"],
+        message_id=message_id,
+        target_type=payload.target_type,
+        target_ids=payload.target_ids,
+    )
+
+    if result == "not_found":
+        raise HTTPException(status_code=404, detail="Message not found")
+
+    if result == "conflict":
+        raise HTTPException(
+            status_code=409,
+            detail="Published messages cannot be modified",
+        )
+
+    if result in ("invalid_type", "invalid_targets", "duplicate_targets"):
+        raise HTTPException(
+            status_code=422,
+            detail="Invalid message targets",
+        )
+
+    return {"status": "updated"}
+
+
 @app.post(
     "/messages/{message_id}/publish",
     response_model=MessageResponse,
@@ -434,6 +630,12 @@ def messages_publish(
 
     if result == "not_found":
         raise HTTPException(status_code=404, detail="Message not found")
+
+    if result in ("invalid_targets", "invalid_target_type"):
+        raise HTTPException(
+            status_code=422,
+            detail="Invalid message targets",
+        )
 
     if result == "conflict":
         raise HTTPException(
