@@ -5,11 +5,14 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY main.py .
-COPY alembic.ini .
-COPY alembic/ ./alembic/
-
 RUN useradd --create-home appuser
+
+COPY --chown=appuser:appuser main.py .
+COPY --chown=appuser:appuser alembic.ini .
+COPY --chown=appuser:appuser alembic/ ./alembic/
+
+RUN chmod -R a+rX /app
+
 USER appuser
 
 EXPOSE 8000
