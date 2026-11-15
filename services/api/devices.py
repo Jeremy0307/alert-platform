@@ -225,3 +225,49 @@ def list_device_messages(device_token: str):
             authenticated = cur.fetchone() is not None
 
     return messages if authenticated else None
+
+
+def acknowledge_device_message(device_token: str, message_id: UUID):
+    """Confirme la première réception d'une alerte par un appareil autorisé."""
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT d.id, d.organization_id
+                FROM device_credentials AS dc
+                JOIN devices AS d ON d.id = dc.device_id
+                WHERE dc.token_hash = %s
+                  AND dc.revoked_at IS NULL
+                """,
+                (_hash_token(device_token),),
+            )
+            device = cur.fetchone()
+
+            if device is None:
+                return "unauthorized", None
+
+            cur.execute(
+                """
+                UPDATE message_recipients AS mr
+                SET received_at = COALESCE(mr.received_at, NOW())
+                FROM messages AS m
+                WHERE mr.message_id = %s
+                  AND mr.device_id = %s
+                  AND mr.organization_id = %s
+                  AND m.id = mr.message_id
+                  AND m.organization_id = mr.organization_id
+                  AND m.status = 'published'
+                RETURNING mr.received_at
+                """,
+                (
+                    message_id,
+                    device["id"],
+                    device["organization_id"],
+                ),
+            )
+            receipt = cur.fetchone()
+
+            if receipt is None:
+                return "not_found", None
+
+    return "ok", receipt["received_at"]

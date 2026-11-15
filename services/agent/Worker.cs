@@ -81,11 +81,37 @@ public sealed class Worker : BackgroundService
                 foreach (var message in messages)
                 {
                     _logger.LogInformation(
-                        "Alerte reçue : {Title} | Priorité : {Priority} | ID : {Id}",
+                        "Alerte récupérée : {Title} | Priorité : {Priority} | ID : {Id}",
                         message.Title,
                         message.Priority,
                         message.Id
                     );
+
+                    try
+                    {
+                        await _api.ConfirmReceivedAsync(
+                            credential,
+                            message.Id,
+                            stoppingToken
+                        );
+
+                        _logger.LogInformation(
+                            "Réception confirmée au serveur : {Id}",
+                            message.Id
+                        );
+                    }
+                    catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                    {
+                        throw;
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogWarning(
+                            ex,
+                            "Confirmation de réception échouée pour {Id}. Nouvelle tentative au prochain cycle.",
+                            message.Id
+                        );
+                    }
                 }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
