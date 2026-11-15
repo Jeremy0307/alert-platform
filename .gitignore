@@ -19,3 +19,12 @@ __pycache__/
 # Local
 *.log
 backups/
+
+# .NET / Windows Agent
+**/bin/
+**/obj/
+**/publish/
+*.user
+*.bak
+*.before-*
+*.log
