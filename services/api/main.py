@@ -27,6 +27,8 @@ from users import (
 
 from devices import acknowledge_device_message, acknowledge_device_message_displayed
 
+from messages import list_message_receipts
+
 app = FastAPI(
     title="Alert Platform API",
     version="0.1.0",
@@ -683,6 +685,22 @@ def messages_create(
 @app.get("/messages", response_model=list[MessageResponse])
 def messages_list(user=Depends(current_auth)):
     return list_messages(user["organization_id"])
+
+
+@app.get("/messages/{message_id}/receipts")
+def messages_receipts(
+    message_id: UUID,
+    user=Depends(require_admin),
+):
+    receipts = list_message_receipts(
+        user["organization_id"],
+        message_id,
+    )
+
+    if receipts is None:
+        raise HTTPException(status_code=404, detail="Message not found")
+
+    return receipts
 
 
 @app.get("/messages/{message_id}", response_model=MessageResponse)

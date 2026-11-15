@@ -264,6 +264,52 @@ app.get('/api/messages', async (req, res) => {
 });
 
 
+// Suivi des réceptions et affichages par ordinateur.
+app.get('/api/messages/:id/receipts', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+
+  const session = getSession(req);
+  if (!session) {
+    return res.status(401).json({ detail: 'Authentication required' });
+  }
+
+  const messageId = String(req.params.id);
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(messageId)) {
+    return res.status(400).json({ detail: 'Invalid message ID' });
+  }
+
+  try {
+    const authResponse = await apiRequest('/auth/me', {
+      headers: { Authorization: `Bearer ${session.token}` },
+    });
+
+    if (!authResponse.ok) {
+      return res.status(authResponse.status === 401 ? 401 : 502)
+        .json({ detail: 'Session verification failed' });
+    }
+
+    const user = await authResponse.json();
+    if (!['owner', 'admin'].includes(user.role)) {
+      return res.status(403).json({ detail: 'Administrator access required' });
+    }
+
+    const response = await apiRequest(
+      `/messages/${messageId}/receipts`,
+      { headers: { Authorization: `Bearer ${session.token}` } },
+    );
+
+    if (!response.ok) {
+      return res.status([401, 403, 404].includes(response.status) ? response.status : 502)
+        .json({ detail: 'Unable to retrieve message receipts' });
+    }
+
+    return res.json(await response.json());
+  } catch {
+    return res.status(502).json({ detail: 'API unavailable' });
+  }
+});
+
+
 // Création d'une alerte en brouillon uniquement.
 app.post('/api/messages', sameOrigin, async (req, res) => {
   res.set('Cache-Control', 'no-store');

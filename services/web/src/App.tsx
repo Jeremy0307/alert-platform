@@ -11,6 +11,13 @@ type Message = {
   published_at: string | null
 }
 
+type MessageReceipt = {
+  device_id: string
+  hostname: string
+  received_at: string | null
+  displayed_at: string | null
+}
+
 type TargetType = 'all' | 'groups' | 'devices'
 
 type Device = {
@@ -43,6 +50,11 @@ function App() {
   const [messages, setMessages] = useState<Message[]>([])
   const [messagesLoading, setMessagesLoading] = useState(false)
   const [messagesError, setMessagesError] = useState('')
+  const [receiptMessageId, setReceiptMessageId] = useState<string | null>(null)
+  const [receipts, setReceipts] = useState<MessageReceipt[]>([])
+  const [receiptsLoading, setReceiptsLoading] = useState(false)
+  const [receiptsError, setReceiptsError] = useState('')
+
   const [showCreate, setShowCreate] = useState(false)
   const [draftTitle, setDraftTitle] = useState('')
   const [draftBody, setDraftBody] = useState('')
@@ -517,6 +529,38 @@ function App() {
     }
   }
 
+
+  async function openMessageReceipts(messageId: string) {
+    if (receiptMessageId === messageId) {
+      setReceiptMessageId(null)
+      setReceipts([])
+      setReceiptsError('')
+      return
+    }
+
+    setReceiptMessageId(messageId)
+    setReceipts([])
+    setReceiptsError('')
+    setReceiptsLoading(true)
+
+    try {
+      const response = await fetch(
+        `/api/messages/${messageId}/receipts`,
+        { credentials: 'same-origin' },
+      )
+
+      if (!response.ok) {
+        throw new Error('Impossible de récupérer les accusés.')
+      }
+
+      const data: MessageReceipt[] = await response.json()
+      setReceipts(data)
+    } catch {
+      setReceiptsError('Impossible de charger le suivi de cette alerte.')
+    } finally {
+      setReceiptsLoading(false)
+    }
+  }
 
   async function publishMessage(message: Message) {
     if (publishingId) return
@@ -1054,6 +1098,81 @@ function App() {
                             </span>
                           </div>
                         
+
+                        {message.status === 'published' && (
+                          <div className="receipt-section">
+                            <button
+                              type="button"
+                              className="targeting-toggle"
+                              aria-expanded={receiptMessageId === message.id}
+                              onClick={() => void openMessageReceipts(message.id)}
+                            >
+                              {receiptMessageId === message.id
+                                ? 'Fermer le suivi'
+                                : 'Voir le suivi'}
+                            </button>
+
+                            {receiptMessageId === message.id && (
+                              <div className="receipt-panel">
+                                <h4>Suivi des destinataires</h4>
+
+                                {receiptsLoading ? (
+                                  <p>Chargement du suivi…</p>
+                                ) : receiptsError ? (
+                                  <p role="alert">{receiptsError}</p>
+                                ) : receipts.length === 0 ? (
+                                  <p>Aucun ordinateur destinataire enregistré.</p>
+                                ) : (
+                                  <div className="receipt-table-scroll">
+                                    <table className="receipt-table">
+                                      <thead>
+                                        <tr>
+                                          <th>Ordinateur</th>
+                                          <th>Statut</th>
+                                          <th>Reçue le</th>
+                                          <th>Affichée le</th>
+                                        </tr>
+                                      </thead>
+                                      <tbody>
+                                        {receipts.map((receipt) => (
+                                          <tr key={receipt.device_id}>
+                                            <td>{receipt.hostname}</td>
+                                            <td>
+                                              <span className={
+                                                'receipt-status ' +
+                                                (receipt.displayed_at
+                                                  ? 'displayed'
+                                                  : receipt.received_at
+                                                    ? 'received'
+                                                    : 'pending')
+                                              }>
+                                                {receipt.displayed_at
+                                                  ? 'Affichée'
+                                                  : receipt.received_at
+                                                    ? 'Reçue'
+                                                    : 'En attente'}
+                                              </span>
+                                            </td>
+                                            <td>
+                                              {receipt.received_at
+                                                ? new Date(receipt.received_at).toLocaleString('fr-FR')
+                                                : '—'}
+                                            </td>
+                                            <td>
+                                              {receipt.displayed_at
+                                                ? new Date(receipt.displayed_at).toLocaleString('fr-FR')
+                                                : '—'}
+                                            </td>
+                                          </tr>
+                                        ))}
+                                      </tbody>
+                                    </table>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        )}
 
                         {message.status === 'draft' && (
                             <div className="targeting-section">

@@ -231,3 +231,41 @@ def publish_message(organization_id: UUID, message_id: UUID):
                 raise RuntimeError("Message publication failed")
 
             return "published", published
+
+
+def list_message_receipts(organization_id: UUID, message_id: UUID):
+    """Retourne les accusés d'une alerte de l'organisation."""
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT id
+                FROM messages
+                WHERE id = %s
+                  AND organization_id = %s
+                """,
+                (message_id, organization_id),
+            )
+
+            if cur.fetchone() is None:
+                return None
+
+            cur.execute(
+                """
+                SELECT
+                    d.id AS device_id,
+                    d.hostname,
+                    mr.received_at,
+                    mr.displayed_at
+                FROM message_recipients AS mr
+                JOIN devices AS d
+                  ON d.id = mr.device_id
+                 AND d.organization_id = mr.organization_id
+                WHERE mr.message_id = %s
+                  AND mr.organization_id = %s
+                ORDER BY d.hostname, d.id
+                """,
+                (message_id, organization_id),
+            )
+
+            return cur.fetchall()

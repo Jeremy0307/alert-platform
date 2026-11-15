@@ -537,3 +537,75 @@ form input::placeholder { color: #a3acb9; }
     bottom: 16px;
   }
 }
+
+
+/* Suivi des accusés de réception et d'affichage */
+.receipt-section {
+  margin-top: 18px;
+}
+
+.receipt-panel {
+  margin-top: 14px;
+  padding: 20px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.receipt-panel h4 {
+  margin: 0 0 16px;
+  color: #1e293b;
+  font-size: 15px;
+}
+
+.receipt-table-scroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.receipt-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+}
+
+.receipt-table th,
+.receipt-table td {
+  padding: 12px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.receipt-table th {
+  color: #64748b;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.receipt-table td {
+  color: #334155;
+}
+
+.receipt-status {
+  display: inline-block;
+  padding: 5px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.receipt-status.pending {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+.receipt-status.received {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.receipt-status.displayed {
+  background: #dcfce7;
+  color: #15803d;
+}
