@@ -17,6 +17,16 @@ public sealed partial class Form1 : Form
     );
 
     private bool _polling;
+    private readonly Queue<DeviceMessage> _pending = new();
+    private readonly HashSet<Guid> _queued = new();
+    private bool _displaying;
+    private readonly HashSet<Guid> _pendingConfirmations = new();
+
+    private readonly string _pendingPath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "AlertPlatform",
+        "display-pending.json"
+    );
 
     private readonly System.Windows.Forms.Timer _hideTimer = new()
     {
@@ -54,17 +64,14 @@ public sealed partial class Form1 : Form
         Controls.Add(label);
 
         LoadSeen();
+        LoadPendingConfirmations();
 
         _hideTimer.Tick += (_, _) =>
         {
             _hideTimer.Stop();
             Opacity = 0;
-        };
-
-        _hideTimer.Tick += (_, _) =>
-        {
-            _hideTimer.Stop();
-    
+            _displaying = false;
+            _ = ShowNextAsync();
         };
 
         _timer.Interval = 5000;
@@ -104,6 +111,40 @@ public sealed partial class Form1 : Form
         );
     }
 
+    private void LoadPendingConfirmations()
+    {
+        if (!File.Exists(_pendingPath))
+            return;
+
+        try
+        {
+            var ids = JsonSerializer.Deserialize<List<Guid>>(
+                File.ReadAllText(_pendingPath)
+            );
+
+            foreach (var id in ids ?? new List<Guid>())
+                _pendingConfirmations.Add(id);
+        }
+        catch (JsonException)
+        {
+            // Ne pas supprimer automatiquement un fichier illisible.
+        }
+    }
+
+    private void SavePendingConfirmations()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(_pendingPath)!);
+
+        var temporaryPath = _pendingPath + ".tmp";
+
+        File.WriteAllText(
+            temporaryPath,
+            JsonSerializer.Serialize(_pendingConfirmations)
+        );
+
+        File.Move(temporaryPath, _pendingPath, overwrite: true);
+    }
+
     private async Task PollAsync()
     {
         if (_polling)
@@ -116,40 +157,66 @@ public sealed partial class Form1 : Form
             using var pipe = new NamedPipeClientStream(
                 ".",
                 PipeName,
-                PipeDirection.In,
+                PipeDirection.InOut,
                 PipeOptions.Asynchronous
             );
 
             using var timeout = new CancellationTokenSource(
-                TimeSpan.FromSeconds(3)
+                TimeSpan.FromSeconds(30)
             );
 
             await pipe.ConnectAsync(timeout.Token);
 
-            var messages = await JsonSerializer.DeserializeAsync<
-                List<DeviceMessage>
-            >(pipe, new JsonSerializerOptions { PropertyNameCaseInsensitive = true }, timeout.Token);
+            using var reader = new StreamReader(
+                pipe,
+                new UTF8Encoding(false),
+                detectEncodingFromByteOrderMarks: false,
+                bufferSize: 1024,
+                leaveOpen: true
+            );
+
+            var jsonLine = await reader.ReadLineAsync(timeout.Token);
+
+            if (jsonLine is null)
+                return;
+
+            var messages = JsonSerializer.Deserialize<List<DeviceMessage>>(
+                jsonLine,
+                new JsonSerializerOptions { PropertyNameCaseInsensitive = true }
+            );
+
+            // Le service attend des confirmations sous forme de lignes.
+            using var writer = new StreamWriter(
+                pipe,
+                new UTF8Encoding(false),
+                bufferSize: 1024,
+                leaveOpen: true
+            )
+            {
+                AutoFlush = true
+            };
 
             foreach (var message in messages ?? new List<DeviceMessage>())
             {
-                if (!_seen.Add(message.Id))
+                if (_seen.Contains(message.Id) || !_queued.Add(message.Id))
                     continue;
 
-                var label = Controls["MessageLabel"] as Label;
+                _pending.Enqueue(message);
+            }
 
-                if (label is not null)
-                {
-                    label.Text = $"{message.Title}\n\n{message.Body}";
-                }
+            await ShowNextAsync();
 
-                Opacity = 1;
-                Show();
-                Activate();
+            foreach (var id in _pendingConfirmations.ToArray())
+            {
+                await writer.WriteLineAsync(id.ToString("D"));
 
-                _hideTimer.Stop();
-                _hideTimer.Start();
+                var response = await reader.ReadLineAsync(timeout.Token);
 
-                SaveSeen();
+                if (response != $"OK {id:D}")
+                    break;
+
+                _pendingConfirmations.Remove(id);
+                SavePendingConfirmations();
             }
         }
         catch (OperationCanceledException)
@@ -164,6 +231,38 @@ public sealed partial class Form1 : Form
         {
             _polling = false;
         }
+    }
+
+    private Task ShowNextAsync()
+    {
+        if (_displaying || _pending.Count == 0)
+            return Task.CompletedTask;
+
+        var message = _pending.Dequeue();
+        _queued.Remove(message.Id);
+
+        var label = Controls["MessageLabel"] as Label;
+        if (label is null)
+            return Task.CompletedTask;
+
+        label.Text = $"{message.Title}\\n\\n{message.Body}";
+
+        Opacity = 1;
+        Show();
+        Activate();
+
+        _displaying = true;
+        _hideTimer.Stop();
+        _hideTimer.Start();
+
+        // Confirmation uniquement après présentation de la notification.
+        _pendingConfirmations.Add(message.Id);
+        SavePendingConfirmations();
+
+        _seen.Add(message.Id);
+        SaveSeen();
+
+        return Task.CompletedTask;
     }
 
     private sealed class DeviceMessage

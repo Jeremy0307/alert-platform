@@ -25,7 +25,7 @@ from users import (
 )
 
 
-from devices import acknowledge_device_message
+from devices import acknowledge_device_message, acknowledge_device_message_displayed
 
 app = FastAPI(
     title="Alert Platform API",
@@ -876,3 +876,34 @@ def device_message_ack(
         "status": "received",
         "received_at": received_at,
     }
+
+
+
+class DeviceMessageDisplayedResponse(BaseModel):
+    status: Literal["displayed"]
+    displayed_at: datetime
+
+
+@app.post(
+    "/device/messages/{message_id}/displayed",
+    response_model=DeviceMessageDisplayedResponse,
+)
+def device_message_displayed(
+    message_id: UUID,
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+):
+    if credentials is None:
+        raise HTTPException(status_code=401, detail="Device authentication required")
+
+    result, displayed_at = acknowledge_device_message_displayed(
+        credentials.credentials,
+        message_id,
+    )
+
+    if result == "unauthorized":
+        raise HTTPException(status_code=401, detail="Invalid or revoked device credential")
+
+    if result == "not_found":
+        raise HTTPException(status_code=404, detail="Message not found for this device")
+
+    return {"status": "displayed", "displayed_at": displayed_at}

@@ -13,6 +13,8 @@ public sealed class NotificationPipeServer
     private readonly object _sync = new();
     private List<DeviceMessage> _messages = new();
 
+    public event Func<string, CancellationToken, Task>? MessageDisplayed;
+
     public NotificationPipeServer(ILogger<NotificationPipeServer> logger)
     {
         _logger = logger;
@@ -43,13 +45,77 @@ public sealed class NotificationPipeServer
                     snapshot = _messages.ToList();
                 }
 
-                await JsonSerializer.SerializeAsync(
+                using var messageWriter = new StreamWriter(
                     pipe,
-                    snapshot,
-                    cancellationToken: cancellationToken
+                    new System.Text.UTF8Encoding(false),
+                    bufferSize: 1024,
+                    leaveOpen: true
+                )
+                {
+                    AutoFlush = true
+                };
+
+                await messageWriter.WriteLineAsync(
+                    JsonSerializer.Serialize(snapshot)
                 );
 
-                await pipe.FlushAsync(cancellationToken);
+                // Le notifier renvoie les identifiants réellement affichés.
+                // On accepte uniquement les alertes présentes dans ce snapshot.
+                using var reader = new StreamReader(
+                    pipe,
+                    System.Text.Encoding.UTF8,
+                    detectEncodingFromByteOrderMarks: false,
+                    bufferSize: 1024,
+                    leaveOpen: true
+                );
+
+                using var writer = new StreamWriter(
+                    pipe,
+                    new System.Text.UTF8Encoding(false),
+                    bufferSize: 1024,
+                    leaveOpen: true
+                )
+                {
+                    AutoFlush = true
+                };
+
+                while (!cancellationToken.IsCancellationRequested)
+                {
+                    var line = await reader.ReadLineAsync(cancellationToken);
+
+                    if (line is null)
+                        break;
+
+                    if (!Guid.TryParse(line, out var parsedId))
+                        continue;
+
+                    var messageId = parsedId.ToString("D");
+
+                    // L'API vérifie l'appartenance de l'alerte
+                    // à l'appareil authentifié, y compris après redémarrage.
+                    var handler = MessageDisplayed;
+
+                    if (handler is null)
+                        continue;
+
+                    try
+                    {
+                        await handler(messageId, cancellationToken);
+                        await writer.WriteLineAsync($"OK {messageId}");
+                    }
+                    catch (Exception ex) when (
+                        ex is not OperationCanceledException ||
+                        !cancellationToken.IsCancellationRequested
+                    )
+                    {
+                        _logger.LogWarning(
+                            ex,
+                            "Confirmation d'affichage non enregistrée : {Id}",
+                            messageId
+                        );
+                        await writer.WriteLineAsync($"ERROR {messageId}");
+                    }
+                }
             }
             catch (OperationCanceledException)
                 when (cancellationToken.IsCancellationRequested)
@@ -104,7 +170,7 @@ public sealed class NotificationPipeServer
 
         return NamedPipeServerStreamAcl.Create(
             PipeName,
-            PipeDirection.Out,
+            PipeDirection.InOut,
             1,
             PipeTransmissionMode.Byte,
             PipeOptions.Asynchronous,

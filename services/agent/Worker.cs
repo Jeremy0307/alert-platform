@@ -34,6 +34,46 @@ public sealed class Worker : BackgroundService
     }
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        _pipeServer.MessageDisplayed += async (messageId, cancellationToken) =>
+        {
+            try
+            {
+                var currentCredential = _store.Load();
+
+                if (currentCredential is null)
+                {
+                    throw new InvalidOperationException(
+                        "Confirmation d'affichage impossible : appareil non enregistré."
+                    );
+                }
+
+                await _api.ConfirmDisplayedAsync(
+                    currentCredential,
+                    messageId,
+                    cancellationToken
+                );
+
+                _logger.LogInformation(
+                    "Affichage confirmé au serveur : {Id}",
+                    messageId
+                );
+            }
+            catch (OperationCanceledException)
+                when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(
+                    ex,
+                    "Confirmation d'affichage échouée pour {Id}.",
+                    messageId
+                );
+                throw;
+            }
+        };
+
         var pipeTask = _pipeServer.RunAsync(stoppingToken);
         var credential = _store.Load();
 

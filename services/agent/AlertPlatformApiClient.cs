@@ -88,6 +88,29 @@ public sealed class AlertPlatformApiClient : IDisposable
         ) ?? new List<DeviceMessage>();
     }
 
+    public async Task ConfirmDisplayedAsync(
+        DeviceCredential credential,
+        string messageId,
+        CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(messageId, out var parsedId))
+            throw new ArgumentException(
+                "Identifiant d'alerte invalide.",
+                nameof(messageId)
+            );
+
+        using var request = new HttpRequestMessage(
+            HttpMethod.Post,
+            $"device/messages/{parsedId:D}/displayed"
+        );
+
+        request.Headers.Authorization =
+            new AuthenticationHeaderValue("Bearer", credential.DeviceToken);
+
+        using var response = await _http.SendAsync(request, cancellationToken);
+        response.EnsureSuccessStatusCode();
+    }
+
     public async Task ConfirmReceivedAsync(
         DeviceCredential credential,
         string messageId,
