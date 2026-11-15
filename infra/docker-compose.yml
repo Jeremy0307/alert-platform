@@ -5,7 +5,7 @@ services:
     container_name: alert-platform-api
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8000:8000"
+      - "192.168.1.58:8000:8000"
     mem_limit: 256m
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}

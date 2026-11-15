@@ -316,6 +316,159 @@ def users_update(
     return updated
 
 
+
+# ============================================================
+# DEVICE ROUTES
+# ============================================================
+
+from devices import (
+    list_device_messages,
+    list_devices,
+    create_enrollment_token,
+    enroll_device,
+    heartbeat_device,
+    revoke_device_credential,
+)
+
+
+class DeviceResponse(BaseModel):
+    id: UUID
+    organization_id: UUID
+    hostname: str
+    created_at: datetime
+    last_seen_at: datetime | None
+
+
+@app.get("/devices", response_model=list[DeviceResponse])
+def devices_list(user=Depends(require_admin)):
+    return list_devices(user["organization_id"])
+
+
+class CreateEnrollmentRequest(BaseModel):
+    expires_in_minutes: int = Field(default=15, ge=5, le=60)
+
+
+class EnrollmentResponse(BaseModel):
+    id: UUID
+    code: str
+    expires_at: datetime
+
+
+class EnrollDeviceRequest(BaseModel):
+    enrollment_code: str = Field(min_length=20, max_length=200)
+    hostname: str = Field(min_length=1, max_length=255)
+
+
+class EnrollDeviceResponse(BaseModel):
+    device_id: UUID
+    organization_id: UUID
+    hostname: str
+    device_token: str
+    token_type: str = "bearer"
+
+
+@app.post(
+    "/devices/enrollment-tokens",
+    response_model=EnrollmentResponse,
+    status_code=201,
+)
+def devices_create_enrollment(
+    payload: CreateEnrollmentRequest,
+    user=Depends(require_admin),
+):
+    return create_enrollment_token(
+        user["organization_id"],
+        payload.expires_in_minutes,
+    )
+
+
+@app.post(
+    "/devices/enroll",
+    response_model=EnrollDeviceResponse,
+)
+def devices_enroll(payload: EnrollDeviceRequest):
+    hostname = payload.hostname.strip()
+
+    if not hostname:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid hostname",
+        )
+
+    result = enroll_device(
+        payload.enrollment_code,
+        hostname,
+    )
+
+    if result is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid, expired, revoked or already used enrollment code",
+        )
+
+    device = result["device"]
+
+    return {
+        "device_id": device["id"],
+        "organization_id": device["organization_id"],
+        "hostname": device["hostname"],
+        "device_token": result["device_token"],
+    }
+
+
+@app.post("/device/heartbeat")
+def device_heartbeat(
+    credentials: Annotated[
+        HTTPAuthorizationCredentials | None,
+        Depends(bearer),
+    ],
+):
+    if credentials is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Device authentication required",
+        )
+
+    device = heartbeat_device(credentials.credentials)
+
+    if device is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or revoked device credential",
+        )
+
+    return {
+        "status": "ok",
+        "device_id": device["id"],
+        "hostname": device["hostname"],
+        "last_seen_at": device["last_seen_at"],
+    }
+
+
+@app.delete(
+    "/devices/{device_id}/credential",
+    status_code=204,
+)
+def devices_revoke_credential(
+    device_id: UUID,
+    user=Depends(require_admin),
+):
+    revoked = revoke_device_credential(
+        user["organization_id"],
+        device_id,
+    )
+
+    if not revoked:
+        raise HTTPException(
+            status_code=404,
+            detail="Device credential not found",
+        )
+
+    return None
+
+
+# ============================================================
+
 # ============================================================
 # DEVICE GROUP ROUTES
 # ============================================================
@@ -644,3 +797,35 @@ def messages_publish(
         )
 
     return message
+
+
+class DeviceMessageResponse(BaseModel):
+    id: UUID
+    title: str
+    body: str
+    priority: Literal["info", "important", "urgent"]
+    published_at: datetime
+
+
+@app.get("/device/messages", response_model=list[DeviceMessageResponse])
+def device_messages(
+    credentials: Annotated[
+        HTTPAuthorizationCredentials | None,
+        Depends(bearer),
+    ],
+):
+    if credentials is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Device authentication required",
+        )
+
+    messages = list_device_messages(credentials.credentials)
+
+    if messages is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid or revoked device credential",
+        )
+
+    return messages
