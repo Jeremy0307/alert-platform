@@ -31,6 +31,22 @@ from messages import list_message_receipts
 
 app = FastAPI(
     title="Alert Platform API",
+    summary="API de gestion et de diffusion des alertes internes",
+    description=(
+        "## Présentation\n\n"
+        "Alert Platform permet aux organisations de diffuser des alertes "
+        "vers leurs postes Windows et de suivre leur réception.\n\n"
+        "## Fonctionnalités\n\n"
+        "- Gestion des organisations et des utilisateurs\n"
+        "- Authentification et contrôle des accès\n"
+        "- Enrôlement et gestion des appareils Windows\n"
+        "- Création et diffusion des messages\n"
+        "- Ciblage des appareils et des groupes\n"
+        "- Suivi des accusés de réception et d'affichage\n\n"
+        "## Sécurité\n\n"
+        "Les opérations protégées nécessitent une authentification. "
+        "Les ressources sont isolées par organisation."
+    ),
     version="0.1.0",
     docs_url="/docs",
     redoc_url="/redoc",
@@ -139,7 +155,9 @@ def require_owner(user=Depends(current_auth)):
 # HEALTH
 # ============================================================
 
-@app.get("/health")
+@app.get("/health",
+    tags=["Santé et supervision"],
+)
 def health():
     return {
         "status": "ok",
@@ -148,7 +166,9 @@ def health():
     }
 
 
-@app.get("/health/db")
+@app.get("/health/db",
+    tags=["Santé et supervision"],
+)
 def database_health():
     with psycopg.connect(os.environ["DATABASE_URL"]) as connection:
         with connection.cursor() as cursor:
@@ -165,7 +185,9 @@ def database_health():
 # AUTH ROUTES
 # ============================================================
 
-@app.post("/auth/login", response_model=LoginResponse)
+@app.post("/auth/login", response_model=LoginResponse,
+    tags=["Authentification"],
+)
 def login(payload: LoginRequest):
     try:
         user = authenticate(
@@ -189,7 +211,9 @@ def login(payload: LoginRequest):
     )
 
 
-@app.get("/auth/me", response_model=UserResponse)
+@app.get("/auth/me", response_model=UserResponse,
+    tags=["Authentification"],
+)
 def me(user=Depends(current_auth)):
     return UserResponse(
         id=str(user["id"]),
@@ -199,7 +223,9 @@ def me(user=Depends(current_auth)):
     )
 
 
-@app.post("/auth/logout", status_code=204)
+@app.post("/auth/logout", status_code=204,
+    tags=["Authentification"],
+)
 def logout(
     credentials: Annotated[
         HTTPAuthorizationCredentials | None,
@@ -218,6 +244,7 @@ def logout(
 @app.get(
     "/organizations/me",
     response_model=OrganizationResponse,
+    tags=["Organisations"],
 )
 def organization_me(user=Depends(current_auth)):
     organization = get_organization(
@@ -237,7 +264,9 @@ def organization_me(user=Depends(current_auth)):
 # USER ROUTES
 # ============================================================
 
-@app.get("/users/me", response_model=UserResponse)
+@app.get("/users/me", response_model=UserResponse,
+    tags=["Utilisateurs"],
+)
 def users_me(user=Depends(current_auth)):
     return me(user)
 
@@ -245,6 +274,7 @@ def users_me(user=Depends(current_auth)):
 @app.get(
     "/users",
     response_model=list[ManagedUserResponse],
+    tags=["Utilisateurs"],
 )
 def users_list(user=Depends(require_admin)):
     return list_users(
@@ -256,6 +286,7 @@ def users_list(user=Depends(require_admin)):
     "/users",
     response_model=ManagedUserResponse,
     status_code=201,
+    tags=["Utilisateurs"],
 )
 def users_create(
     payload: CreateUserRequest,
@@ -279,6 +310,7 @@ def users_create(
 @app.patch(
     "/users/{user_id}",
     response_model=ManagedUserResponse,
+    tags=["Utilisateurs"],
 )
 def users_update(
     user_id: UUID,
@@ -344,7 +376,9 @@ class DeviceResponse(BaseModel):
     last_seen_at: datetime | None
 
 
-@app.get("/devices", response_model=list[DeviceResponse])
+@app.get("/devices", response_model=list[DeviceResponse],
+    tags=["Appareils Windows"],
+)
 def devices_list(user=Depends(require_admin)):
     return list_devices(user["organization_id"])
 
@@ -376,6 +410,7 @@ class EnrollDeviceResponse(BaseModel):
     "/devices/enrollment-tokens",
     response_model=EnrollmentResponse,
     status_code=201,
+    tags=["Appareils Windows"],
 )
 def devices_create_enrollment(
     payload: CreateEnrollmentRequest,
@@ -390,6 +425,7 @@ def devices_create_enrollment(
 @app.post(
     "/devices/enroll",
     response_model=EnrollDeviceResponse,
+    tags=["Appareils Windows"],
 )
 def devices_enroll(payload: EnrollDeviceRequest):
     hostname = payload.hostname.strip()
@@ -421,7 +457,9 @@ def devices_enroll(payload: EnrollDeviceRequest):
     }
 
 
-@app.post("/device/heartbeat")
+@app.post("/device/heartbeat",
+    tags=["Appareils Windows"],
+)
 def device_heartbeat(
     credentials: Annotated[
         HTTPAuthorizationCredentials | None,
@@ -453,6 +491,7 @@ def device_heartbeat(
 @app.delete(
     "/devices/{device_id}/credential",
     status_code=204,
+    tags=["Appareils Windows"],
 )
 def devices_revoke_credential(
     device_id: UUID,
@@ -503,6 +542,7 @@ class DeviceGroupResponse(BaseModel):
     "/device-groups",
     response_model=DeviceGroupResponse,
     status_code=201,
+    tags=["Groupes d'appareils"],
 )
 def device_groups_create(
     payload: CreateDeviceGroupRequest,
@@ -523,6 +563,7 @@ def device_groups_create(
 @app.get(
     "/device-groups",
     response_model=list[DeviceGroupResponse],
+    tags=["Groupes d'appareils"],
 )
 def device_groups_list(user=Depends(current_auth)):
     return list_device_groups(user["organization_id"])
@@ -531,6 +572,7 @@ def device_groups_list(user=Depends(current_auth)):
 @app.get(
     "/device-groups/{group_id}",
     response_model=DeviceGroupResponse,
+    tags=["Groupes d'appareils"],
 )
 def device_groups_get(
     group_id: UUID,
@@ -566,6 +608,7 @@ class GroupDeviceResponse(BaseModel):
 @app.get(
     "/device-groups/{group_id}/devices",
     response_model=list[GroupDeviceResponse],
+    tags=["Groupes d'appareils"],
 )
 def group_devices_list(
     group_id: UUID,
@@ -582,6 +625,7 @@ def group_devices_list(
 @app.post(
     "/device-groups/{group_id}/devices",
     status_code=201,
+    tags=["Groupes d'appareils"],
 )
 def group_devices_add(
     group_id: UUID,
@@ -609,6 +653,7 @@ def group_devices_add(
 @app.delete(
     "/device-groups/{group_id}/devices/{device_id}",
     status_code=204,
+    tags=["Groupes d'appareils"],
 )
 def group_devices_remove(
     group_id: UUID,
@@ -669,7 +714,9 @@ class MessageResponse(BaseModel):
     created_by: UUID | None
 
 
-@app.post("/messages", response_model=MessageResponse, status_code=201)
+@app.post("/messages", response_model=MessageResponse, status_code=201,
+    tags=["Alertes"],
+)
 def messages_create(
     payload: CreateMessageRequest,
     user=Depends(require_admin),
@@ -683,12 +730,16 @@ def messages_create(
     )
 
 
-@app.get("/messages", response_model=list[MessageResponse])
+@app.get("/messages", response_model=list[MessageResponse],
+    tags=["Alertes"],
+)
 def messages_list(user=Depends(current_auth)):
     return list_messages(user["organization_id"])
 
 
-@app.get("/messages/{message_id}/receipts")
+@app.get("/messages/{message_id}/receipts",
+    tags=["Réception des alertes"],
+)
 def messages_receipts(
     message_id: UUID,
     user=Depends(require_admin),
@@ -704,7 +755,9 @@ def messages_receipts(
     return receipts
 
 
-@app.get("/messages/{message_id}", response_model=MessageResponse)
+@app.get("/messages/{message_id}", response_model=MessageResponse,
+    tags=["Alertes"],
+)
 def messages_get(
     message_id: UUID,
     user=Depends(current_auth),
@@ -717,7 +770,9 @@ def messages_get(
     return message
 
 
-@app.patch("/messages/{message_id}", response_model=MessageResponse)
+@app.patch("/messages/{message_id}", response_model=MessageResponse,
+    tags=["Alertes"],
+)
 def messages_update(
     message_id: UUID,
     payload: UpdateMessageRequest,
@@ -758,7 +813,9 @@ class ConfigureMessageTargetsRequest(BaseModel):
     target_ids: list[UUID] = Field(default_factory=list)
 
 
-@app.put("/messages/{message_id}/targets")
+@app.put("/messages/{message_id}/targets",
+    tags=["Alertes"],
+)
 def messages_configure_targets(
     message_id: UUID,
     payload: ConfigureMessageTargetsRequest,
@@ -792,6 +849,7 @@ def messages_configure_targets(
 @app.post(
     "/messages/{message_id}/publish",
     response_model=MessageResponse,
+    tags=["Alertes"],
 )
 def messages_publish(
     message_id: UUID,
@@ -828,7 +886,9 @@ class DeviceMessageResponse(BaseModel):
     published_at: datetime
 
 
-@app.get("/device/messages", response_model=list[DeviceMessageResponse])
+@app.get("/device/messages", response_model=list[DeviceMessageResponse],
+    tags=["Réception des alertes"],
+)
 def device_messages(
     credentials: Annotated[
         HTTPAuthorizationCredentials | None,
@@ -860,6 +920,7 @@ class DeviceMessageAckResponse(BaseModel):
 @app.post(
     "/device/messages/{message_id}/ack",
     response_model=DeviceMessageAckResponse,
+    tags=["Réception des alertes"],
 )
 def device_message_ack(
     message_id: UUID,
@@ -906,6 +967,7 @@ class DeviceMessageDisplayedResponse(BaseModel):
 @app.post(
     "/device/messages/{message_id}/displayed",
     response_model=DeviceMessageDisplayedResponse,
+    tags=["Réception des alertes"],
 )
 def device_message_displayed(
     message_id: UUID,
