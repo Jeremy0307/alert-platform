@@ -66,6 +66,8 @@ public sealed partial class Form1 : Form
         LoadSeen();
         LoadPendingConfirmations();
 
+
+
         _hideTimer.Tick += (_, _) =>
         {
             _hideTimer.Stop();
@@ -105,10 +107,14 @@ public sealed partial class Form1 : Form
     {
         Directory.CreateDirectory(Path.GetDirectoryName(_seenPath)!);
 
+        var temporaryPath = _seenPath + ".tmp";
+
         File.WriteAllText(
-            _seenPath,
+            temporaryPath,
             JsonSerializer.Serialize(_seen)
         );
+
+        File.Move(temporaryPath, _seenPath, overwrite: true);
     }
 
     private void LoadPendingConfirmations()
