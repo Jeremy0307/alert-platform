@@ -32,8 +32,9 @@ from messages import list_message_receipts
 app = FastAPI(
     title="Alert Platform API",
     version="0.1.0",
-    docs_url=None,
-    redoc_url=None,
+    docs_url="/docs",
+    redoc_url="/redoc",
+    openapi_url="/openapi.json",
 )
 
 bearer = HTTPBearer(auto_error=False)
