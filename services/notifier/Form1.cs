@@ -251,7 +251,7 @@ public sealed partial class Form1 : Form
         if (label is null)
             return Task.CompletedTask;
 
-        label.Text = $"{message.Title}\\n\\n{message.Body}";
+        label.Text = $"{message.Title}{Environment.NewLine}{Environment.NewLine}{message.Body}";
 
         Opacity = 1;
         Show();
