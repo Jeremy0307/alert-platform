@@ -53,7 +53,22 @@ app = FastAPI(
     openapi_url="/openapi.json",
 )
 
-bearer = HTTPBearer(auto_error=False)
+bearer = HTTPBearer(
+    auto_error=False,
+    scheme_name="UserBearerAuth",
+    description=(
+        "Pour les utilisateurs : utiliser le jeton access_token "
+        "obtenu via POST /auth/login. "
+        "Saisir uniquement le jeton, sans le prefixe Bearer."
+    ),
+)
+
+
+device_bearer = HTTPBearer(
+    auto_error=False,
+    scheme_name="DeviceBearerAuth",
+    description="Jeton appareil obtenu lors de son enrolement, sans le prefixe Bearer.",
+)
 
 
 # ============================================================
@@ -61,14 +76,28 @@ bearer = HTTPBearer(auto_error=False)
 # ============================================================
 
 class LoginRequest(BaseModel):
-    email: EmailStr
-    password: str = Field(min_length=1, max_length=1024)
+    email: EmailStr = Field(
+        description="Adresse e-mail de l'utilisateur",
+        examples=["user@example.com"],
+    )
+    password: str = Field(
+        min_length=1,
+        max_length=1024,
+        description="Mot de passe de l'utilisateur",
+        examples=["ExamplePassword123!"],
+    )
 
 
 class LoginResponse(BaseModel):
-    access_token: str
-    token_type: str = "bearer"
-    expires_at: datetime
+    access_token: str = Field(
+        description="Jeton de session utilisateur",
+        examples=["example-access-token"],
+    )
+    token_type: str = Field(default="bearer", examples=["bearer"])
+    expires_at: datetime = Field(
+        description="Date d'expiration du jeton",
+        examples=["2027-01-01T12:00:00Z"],
+    )
 
 
 class UserResponse(BaseModel):
@@ -185,7 +214,12 @@ def database_health():
 # AUTH ROUTES
 # ============================================================
 
-@app.post("/auth/login", response_model=LoginResponse,
+@app.post(
+    "/auth/login",
+    response_model=LoginResponse,
+    summary="Connexion utilisateur",
+    description="Authentifie un utilisateur et retourne un jeton de session avec sa date d'expiration.",
+    responses={401: {"description": "Identifiants invalides"}},
     tags=["Authentification"],
 )
 def login(payload: LoginRequest):
@@ -211,7 +245,12 @@ def login(payload: LoginRequest):
     )
 
 
-@app.get("/auth/me", response_model=UserResponse,
+@app.get(
+    "/auth/me",
+    response_model=UserResponse,
+    summary="Utilisateur connecte",
+    responses={401: {"description": "Authentification requise, session invalide ou expiree"}},
+    description="Retourne l'identifiant, l'organisation, l'adresse e-mail et le role de l'utilisateur authentifie.",
     tags=["Authentification"],
 )
 def me(user=Depends(current_auth)):
@@ -223,7 +262,12 @@ def me(user=Depends(current_auth)):
     )
 
 
-@app.post("/auth/logout", status_code=204,
+@app.post(
+    "/auth/logout",
+    status_code=204,
+    summary="Deconnexion utilisateur",
+    responses={401: {"description": "Authentification requise, session invalide ou expiree"}},
+    description="Revoque le jeton de session courant. Retourne une reponse vide en cas de succes.",
     tags=["Authentification"],
 )
 def logout(
@@ -463,7 +507,7 @@ def devices_enroll(payload: EnrollDeviceRequest):
 def device_heartbeat(
     credentials: Annotated[
         HTTPAuthorizationCredentials | None,
-        Depends(bearer),
+        Depends(device_bearer),
     ],
 ):
     if credentials is None:
@@ -892,7 +936,7 @@ class DeviceMessageResponse(BaseModel):
 def device_messages(
     credentials: Annotated[
         HTTPAuthorizationCredentials | None,
-        Depends(bearer),
+        Depends(device_bearer),
     ],
 ):
     if credentials is None:
@@ -926,7 +970,7 @@ def device_message_ack(
     message_id: UUID,
     credentials: Annotated[
         HTTPAuthorizationCredentials | None,
-        Depends(bearer),
+        Depends(device_bearer),
     ],
 ):
     if credentials is None:
@@ -971,7 +1015,7 @@ class DeviceMessageDisplayedResponse(BaseModel):
 )
 def device_message_displayed(
     message_id: UUID,
-    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(device_bearer)],
 ):
     if credentials is None:
         raise HTTPException(status_code=401, detail="Device authentication required")
