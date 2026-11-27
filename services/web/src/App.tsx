@@ -1,5 +1,7 @@
+import { LayoutDashboard, Bell, Monitor, Layers, Users, LogOut, RadioTower, Search } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import './App.css'
+import './theme.css'
 
 type Message = {
   id: string
@@ -48,6 +50,19 @@ function App() {
   const [error, setError] = useState('')
   const [page, setPage] = useState<'overview' | 'messages' | 'devices' | 'groups'>('overview')
   const [messages, setMessages] = useState<Message[]>([])
+  const [alertSearch, setAlertSearch] = useState('')
+  const [alertStatus, setAlertStatus] = useState<'all' | Message['status']>('all')
+  const [alertPriority, setAlertPriority] = useState<'all' | Message['priority']>('all')
+
+  const filteredMessages = messages.filter((message) => {
+    const search = alertSearch.trim().toLowerCase()
+    return (
+      (alertStatus === 'all' || message.status === alertStatus) &&
+      (alertPriority === 'all' || message.priority === alertPriority) &&
+      (message.title.toLowerCase().includes(search) ||
+       message.body.toLowerCase().includes(search))
+    )
+  })
   const [messagesLoading, setMessagesLoading] = useState(false)
   const [messagesError, setMessagesError] = useState('')
   const [receiptMessageId, setReceiptMessageId] = useState<string | null>(null)
@@ -67,9 +82,34 @@ function App() {
   const [targetType, setTargetType] = useState<TargetType | ''>('')
   const [targetIds, setTargetIds] = useState<string[]>([])
   const [devices, setDevices] = useState<Device[]>([])
+  const [currentTime, setCurrentTime] = useState(() => Date.now())
+  const [deviceSearch, setDeviceSearch] = useState('')
+  const [deviceStatus, setDeviceStatus] = useState<'all' | 'online' | 'offline'>('all')
+
+  const isDeviceOnline = (device: Device) => {
+    if (!device.last_seen_at) return false
+    const elapsed = currentTime - new Date(device.last_seen_at).getTime()
+    return elapsed >= 0 && elapsed < 180000
+  }
+
+  const onlineDevices = devices.filter(isDeviceOnline).length
+  const offlineDevices = devices.length - onlineDevices
+
+  const filteredDevices = devices.filter((device) =>
+    device.hostname.toLowerCase().includes(deviceSearch.trim().toLowerCase()) &&
+    (deviceStatus === 'all' ||
+      (deviceStatus === 'online' && isDeviceOnline(device)) ||
+      (deviceStatus === 'offline' && !isDeviceOnline(device)))
+  )
   const [devicesLoading, setDevicesLoading] = useState(false)
   const [devicesError, setDevicesError] = useState('')
   const [groups, setGroups] = useState<DeviceGroup[]>([])
+  const [showCreateGroup, setShowCreateGroup] = useState(false)
+  const [groupSearch, setGroupSearch] = useState('')
+
+  const filteredGroups = groups.filter((group) =>
+    group.name.toLowerCase().includes(groupSearch.trim().toLowerCase())
+  )
   const [groupsLoading, setGroupsLoading] = useState(false)
   const [groupsError, setGroupsError] = useState('')
   const [groupName, setGroupName] = useState('')
@@ -116,7 +156,7 @@ function App() {
   }, [])
 
   useEffect(() => {
-    if (!user || page !== 'messages') return
+    if (!user || (page !== 'messages' && page !== 'overview')) return
 
     const controller = new AbortController()
 
@@ -157,12 +197,16 @@ function App() {
   }, [user, page])
 
   useEffect(() => {
-    if (!user || page !== 'devices') return
+    if (!user || (page !== 'devices' && page !== 'overview')) return
 
     const controller = new AbortController()
 
-    async function loadDevices() {
-      setDevicesLoading(true)
+    let devicesRequestRunning = false
+
+    async function loadDevices(silent = false) {
+      if (devicesRequestRunning || controller.signal.aborted) return
+      devicesRequestRunning = true
+      if (!silent) setDevicesLoading(true)
       setDevicesError('')
 
       try {
@@ -181,7 +225,7 @@ function App() {
 
         const data: Device[] = await response.json()
 
-        if (!controller.signal.aborted) setDevices(data)
+        if (!controller.signal.aborted) { setDevices(data); setCurrentTime(Date.now()) }
       } catch (err) {
         if (!controller.signal.aborted) {
           setDevicesError(
@@ -189,16 +233,25 @@ function App() {
           )
         }
       } finally {
+        devicesRequestRunning = false
         if (!controller.signal.aborted) setDevicesLoading(false)
       }
     }
 
     void loadDevices()
-    return () => controller.abort()
+
+    const interval = window.setInterval(() => {
+      void loadDevices(true)
+    }, 30000)
+
+    return () => {
+      window.clearInterval(interval)
+      controller.abort()
+    }
   }, [user, page])
 
   useEffect(() => {
-    if (!user || page !== 'groups') return
+    if (!user || (page !== 'groups' && page !== 'overview')) return
 
     const controller = new AbortController()
 
@@ -274,6 +327,7 @@ function App() {
         )
       )
       setGroupName('')
+      setShowCreateGroup(false)
       setGroupSuccess('Groupe créé avec succès.')
     } catch (err) {
       setGroupsError(
@@ -681,7 +735,7 @@ function App() {
       <div className="dashboard">
         <aside className="sidebar">
           <div className="brand brand-light">
-            <span className="brand-mark">A</span>
+            <span className="brand-mark"><RadioTower size={20} strokeWidth={2} /></span>
             <span>Alert<span className="brand-accent">Platform</span></span>
           </div>
 
@@ -690,31 +744,31 @@ function App() {
             className={`nav-item nav-button ${page === 'overview' ? 'active' : ''}`}
             onClick={() => setPage('overview')}
           >
-            Vue d’ensemble
+            <LayoutDashboard size={17} strokeWidth={1.7} /> Vue d’ensemble
           </button>
           <button
             className={`nav-item nav-button ${page === 'messages' ? 'active' : ''}`}
             onClick={() => setPage('messages')}
           >
-            Alertes
+            <Bell size={17} strokeWidth={1.7} /> Alertes
           </button>
           <button
               className={`nav-item nav-button ${page === 'devices' ? 'active' : ''}`}
               onClick={() => setPage('devices')}
             >
-              Ordinateurs
+              <Monitor size={17} strokeWidth={1.7} /> Ordinateurs
             </button>
           <button
               className={`nav-item nav-button ${page === 'groups' ? 'active' : ''}`}
               onClick={() => setPage('groups')}
             >
-              Groupes
+              <Layers size={17} strokeWidth={1.7} /> Groupes
             </button>
-          <div className="nav-item muted">Collaborateurs</div>
+          <div className="nav-item muted"><Users size={17} strokeWidth={1.7} /> Collaborateurs</div>
 
           <div className="sidebar-bottom">
             <div className="account-email">{user.email}</div>
-            <button className="logout-button" onClick={handleLogout}>
+            <button className="logout-button" onClick={handleLogout}><LogOut size={16} strokeWidth={1.7} />
               Se déconnecter
             </button>
           </div>
@@ -722,48 +776,124 @@ function App() {
 
         <main className="dashboard-content">
           {page === 'overview' ? (
-            <>
-              <div className="eyebrow">ESPACE ADMINISTRATEUR</div>
-              <h1>Vue d’ensemble</h1>
-              <p className="dashboard-subtitle">
-                Bienvenue sur votre espace de gestion des alertes.
-              </p>
-              <div className="welcome-card">
-                <div className="status-dot" />
-                <div>
-                  <h2>Connexion établie</h2>
-                  <p>Votre session administrateur est active.</p>
-                </div>
-              </div>
-            </>
-          ) : page === 'groups' ? (
-            <>
-              <div className="eyebrow">PARC INFORMATIQUE</div>
-              <h1>Groupes</h1>
-              <p className="dashboard-subtitle">
-                Organisez les ordinateurs par équipe, service ou site.
-              </p>
+  <>
+    <div className="workspace-header">
+      <h1>Vue d&rsquo;ensemble</h1>
+    </div>
 
-              <form className="group-create-form" onSubmit={handleCreateGroup}>
-                <label htmlFor="group-name">Nouveau groupe</label>
-                <div className="group-create-row">
-                  <input
-                    id="group-name"
-                    value={groupName}
-                    onChange={(event) => setGroupName(event.target.value)}
-                    placeholder="Ex. Comptabilité"
-                    maxLength={200}
-                    required
-                  />
-                  <button
-                    className="create-message-button"
-                    type="submit"
-                    disabled={creatingGroup || !groupName.trim()}
-                  >
-                    {creatingGroup ? 'Création…' : '+ Créer le groupe'}
-                  </button>
-                </div>
-              </form>
+    <div className="overview-grid">
+      <button className="overview-stat" onClick={() => setPage('devices')}>
+        <div className="overview-label">Ordinateurs <Monitor size={17} /></div>
+        <strong>{devicesLoading || devicesError ? '\u2014' : devices.length}</strong>
+        <small>{devicesError ? 'Chargement impossible' : devicesLoading ? 'Chargement...' : `${onlineDevices} en ligne / ${offlineDevices} hors ligne`}</small>
+      </button>
+
+      <button className="overview-stat" onClick={() => {
+        setAlertStatus('published')
+        setPage('messages')
+      }}>
+        <div className="overview-label">Alertes publi&eacute;es <Bell size={17} /></div>
+        <strong>{messagesLoading || messagesError ? '\u2014' : messages.filter(m => m.status === 'published').length}</strong>
+        <small>Alertes diffus&eacute;es</small>
+      </button>
+
+      <button className="overview-stat" onClick={() => {
+        setAlertStatus('draft')
+        setPage('messages')
+      }}>
+        <div className="overview-label">Brouillons <Bell size={17} /></div>
+        <strong>{messagesLoading || messagesError ? '\u2014' : messages.filter(m => m.status === 'draft').length}</strong>
+        <small>En attente de publication</small>
+      </button>
+
+      <button className="overview-stat" onClick={() => setPage('groups')}>
+        <div className="overview-label">Groupes <Layers size={17} /></div>
+        <strong>{groupsLoading || groupsError ? '\u2014' : groups.length}</strong>
+        <small>Groupes d&rsquo;ordinateurs</small>
+      </button>
+    </div>
+
+    <div className="messages-panel">
+      <div className="messages-header">
+        <h2>Derni&egrave;res alertes</h2>
+        <button className="targeting-toggle" onClick={() => {
+          setAlertStatus('published')
+          setPage('messages')
+        }}>Voir toutes les alertes</button>
+      </div>
+
+      {messagesLoading ? (
+        <p className="messages-empty">Chargement...</p>
+      ) : messagesError ? (
+        <p className="error-message" role="alert">{messagesError}</p>
+      ) : !messages.some(m => m.status === 'published') ? (
+        <p className="messages-empty">Aucune alerte publi&eacute;e.</p>
+      ) : (
+        messages.filter(m => m.status === 'published')
+          .sort((a, b) => Date.parse(b.published_at || b.created_at) - Date.parse(a.published_at || a.created_at))
+          .slice(0, 5)
+          .map(message => (
+            <div className="overview-alert" key={message.id}>
+              <span className="device-name"><Bell size={16} />{message.title}</span>
+              <span>{new Date(message.published_at || message.created_at).toLocaleString('fr-FR')}</span>
+            </div>
+          ))
+      )}
+    </div>
+  </>
+) : page === 'groups' ? (
+            <>
+              <div className="workspace-header">
+  <h1>Groupes</h1>
+  <button className="create-message-button" onClick={() => {
+    setGroupsError('')
+    setShowCreateGroup(true)
+  }}>+ Nouveau groupe</button>
+</div>
+
+              {showCreateGroup && (
+  <dialog
+    className="draft-dialog"
+    aria-labelledby="group-dialog-title"
+    ref={node => {
+      if (node && !node.open) node.showModal()
+    }}
+    onCancel={event => {
+      event.preventDefault()
+      if (!creatingGroup) setShowCreateGroup(false)
+    }}
+  >
+    <form className="draft-form" onSubmit={handleCreateGroup}>
+      <h2 id="group-dialog-title">Nouveau groupe</h2>
+
+      <label htmlFor="group-name">Nom du groupe</label>
+      <input
+        id="group-name"
+        value={groupName}
+        onChange={event => setGroupName(event.target.value)}
+        placeholder="Ex. Comptabilit&eacute;"
+        maxLength={200}
+        required
+      />
+
+      {groupsError && (
+        <p className="error-message" role="alert">{groupsError}</p>
+      )}
+
+      <div className="draft-footer">
+        <button type="button" className="draft-cancel"
+          disabled={creatingGroup}
+          onClick={() => setShowCreateGroup(false)}>
+          Annuler
+        </button>
+        <button type="submit" className="save-draft-button"
+          disabled={creatingGroup || !groupName.trim()}>
+          {creatingGroup ? 'Enregistrement...' : 'Cr\u00e9er le groupe'}
+        </button>
+      </div>
+    </form>
+  </dialog>
+)}
 
               {groupSuccess && (
                 <p className="draft-success" role="status">
@@ -771,7 +901,7 @@ function App() {
                 </p>
               )}
 
-              {groupsError && (
+              {groupsError && !showCreateGroup && (
                 <p className="error-message" role="alert">
                   {groupsError}
                 </p>
@@ -779,22 +909,22 @@ function App() {
 
               <div className="messages-panel">
                 <div className="messages-header">
-                  <h2>Groupes d’ordinateurs</h2>
-                  <span>{groups.length} groupe(s)</span>
+                  <h2>Groupes ({groups.length})</h2>
+                  <input className="device-search" aria-label="Rechercher un groupe" placeholder="Rechercher..." value={groupSearch} onChange={event => setGroupSearch(event.target.value)} />
                 </div>
 
                 {groupsLoading ? (
                   <p className="messages-empty">Chargement des groupes…</p>
-                ) : groups.length === 0 ? (
+                ) : filteredGroups.length === 0 ? (
                   <p className="messages-empty">
                     Aucun groupe enregistré pour le moment.
                   </p>
                 ) : (
                   <div className="messages-list">
-                    {groups.map((group) => (
+                    {filteredGroups.map((group) => (
                       <article className="message-item" key={group.id}>
                         <div className="message-heading">
-                          <h3>{group.name}</h3>
+                          <h3 className="device-name"><Layers size={16} strokeWidth={1.7} />{group.name}</h3>
                           <button
                             type="button"
                             className="targeting-toggle"
@@ -834,7 +964,7 @@ function App() {
                                   <div className="group-device-list">
                                     {groupMembers.map((device) => (
                                       <div className="group-device-row" key={device.id}>
-                                        <span>{device.hostname}</span>
+                                        <span className="device-name"><Monitor size={15} strokeWidth={1.7} />{device.hostname}</span>
                                         <button
                                           type="button"
                                           disabled={groupMembersSaving}
@@ -865,7 +995,7 @@ function App() {
                                       ))
                                       .map((device) => (
                                         <div className="group-device-row" key={device.id}>
-                                          <span>{device.hostname}</span>
+                                          <span className="device-name"><Monitor size={15} strokeWidth={1.7} />{device.hostname}</span>
                                           <button
                                             type="button"
                                             disabled={groupMembersSaving}
@@ -891,17 +1021,17 @@ function App() {
             </>
           ) : page === 'devices' ? (
             <>
-              <div className="eyebrow">PARC INFORMATIQUE</div>
-              <h1>Ordinateurs</h1>
-              <p className="dashboard-subtitle">
-                Consultez les postes enregistrés dans votre organisation.
-              </p>
+              <div className="workspace-header"><h1>Ordinateurs</h1></div>
 
               <div className="messages-panel">
-                <div className="messages-header">
-                  <h2>Parc informatique</h2>
-                  <span>{devices.length} ordinateur(s)</span>
-                </div>
+                <div className="messages-header device-toolbar">
+  <div className="device-tabs">
+    <button className={deviceStatus === 'all' ? 'active' : ''} onClick={() => setDeviceStatus('all')}>Tous ({devices.length})</button>
+    <button className={deviceStatus === 'online' ? 'active' : ''} onClick={() => setDeviceStatus('online')}>En ligne ({onlineDevices})</button>
+    <button className={deviceStatus === 'offline' ? 'active' : ''} onClick={() => setDeviceStatus('offline')}>Hors ligne ({offlineDevices})</button>
+  </div>
+  <input className="device-search" aria-label="Rechercher un ordinateur" placeholder="Rechercher..." value={deviceSearch} onChange={(event) => setDeviceSearch(event.target.value)} />
+</div>
 
                 {devicesLoading ? (
                   <p className="messages-empty">
@@ -921,18 +1051,19 @@ function App() {
                     <table className="devices-table">
                       <thead>
                         <tr>
-                          <th>Ordinateur</th>
+                          <th>Ordinateur</th><th>Statut</th>
                           <th>Enregistré le</th>
                           <th>Dernière connexion</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {devices.map((device) => (
+                        {filteredDevices.map((device) => (
                           <tr key={device.id}>
                             <td className="device-hostname">
-                              {device.hostname}
+                              <span className="device-name"><Monitor size={15} strokeWidth={1.7} />{device.hostname}</span>
                             </td>
-                            <td>
+                            <td><span className={`device-status ${isDeviceOnline(device) ? 'online' : 'offline'}`}><i />{isDeviceOnline(device) ? 'En ligne' : 'Hors ligne'}</span></td>
+<td>
                               {new Date(device.created_at).toLocaleString('fr-FR')}
                             </td>
                             <td>
@@ -950,13 +1081,7 @@ function App() {
             </>
           ) : (
             <>
-              <div className="eyebrow">COMMUNICATION INTERNE</div>
-              <h1>Alertes</h1>
-              <p className="dashboard-subtitle">
-                Retrouvez les messages de votre organisation.
-              </p>
-
-              <div className="messages-actions">
+              <div className="workspace-header"><h1>Alertes</h1><div className="messages-actions">
                 <button
                   type="button"
                   className="create-message-button"
@@ -968,7 +1093,7 @@ function App() {
                 >
                   {showCreate ? 'Annuler' : '+ Nouvelle alerte'}
                 </button>
-              </div>
+              </div></div>
 
               {draftSuccess && (
                 <p className="draft-success" role="status">
@@ -977,8 +1102,19 @@ function App() {
               )}
 
               {showCreate && (
-                <form className="draft-form" onSubmit={handleCreateDraft}>
-                  <h2>Nouvelle alerte</h2>
+                <dialog
+  className="draft-dialog"
+  aria-labelledby="draft-dialog-title"
+  ref={node => {
+    if (node && !node.open) node.showModal()
+  }}
+  onCancel={event => {
+    event.preventDefault()
+    if (!savingDraft) setShowCreate(false)
+  }}
+>
+<form className="draft-form" onSubmit={handleCreateDraft}>
+                  <h2 id="draft-dialog-title">Nouvelle alerte</h2>
                   <p>Le message sera enregistré comme brouillon.</p>
 
                   <label htmlFor="draft-title">Titre</label>
@@ -1023,7 +1159,7 @@ function App() {
                     </p>
                   )}
 
-                  <button
+                  <div className="draft-footer"><button type="button" className="draft-cancel" disabled={savingDraft} onClick={() => setShowCreate(false)}>Annuler</button><button
                     className="save-draft-button"
                     type="submit"
                     disabled={
@@ -1035,8 +1171,8 @@ function App() {
                     {savingDraft
                       ? 'Enregistrement…'
                       : 'Enregistrer le brouillon'}
-                  </button>
-                </form>
+                  </button></div>
+                </form></dialog>
               )}
 
               {messagesLoading && <p>Chargement des alertes…</p>}
@@ -1070,36 +1206,68 @@ function App() {
                     <p className="draft-success" role="status">{publishSuccess}</p>
                   )}
                   <div className="messages-header">
-                    <h2>Messages</h2>
-                    <span>{messages.length} alerte(s)</span>
+                    <div className="alert-tabs">
+  <button className={alertStatus === 'all' ? 'selected' : ''} onClick={() => setAlertStatus('all')}>
+    Toutes ({messages.length})
+  </button>
+  <button className={alertStatus === 'published' ? 'selected' : ''} onClick={() => setAlertStatus('published')}>
+    Publi&eacute;es ({messages.filter(m => m.status === 'published').length})
+  </button>
+  <button className={alertStatus === 'draft' ? 'selected' : ''} onClick={() => setAlertStatus('draft')}>
+    Brouillons ({messages.filter(m => m.status === 'draft').length})
+  </button>
+</div>
+<div className="alert-filters">
+  <div className="alert-search">
+    <Search size={15} strokeWidth={1.7} />
+    <input
+      aria-label="Rechercher une alerte"
+      placeholder="Rechercher..."
+      value={alertSearch}
+      onChange={e => setAlertSearch(e.target.value)}
+    />
+  </div>
+  <select
+    aria-label="Filtrer par priorite"
+    value={alertPriority}
+    onChange={e => setAlertPriority(e.target.value as typeof alertPriority)}
+  >
+    <option value="all">Toutes les priorit&eacute;s</option>
+    <option value="info">Information</option>
+    <option value="important">Important</option>
+    <option value="urgent">Urgent</option>
+  </select>
+</div>
+
                   </div>
 
-                  {messages.length === 0 ? (
+                  {filteredMessages.length === 0 ? (
                     <p className="messages-empty">
-                      Aucune alerte enregistrée pour le moment.
+                      Aucune alerte correspondante.
                     </p>
                   ) : (
                     <div className="messages-list">
-                      {messages.map((message) => (
-                        <article className="message-item" key={message.id}>
-                          <div className="message-heading">
-                            <h3>{message.title}</h3>
-                            <span className={`message-status ${message.status}`}>
-                              {message.status === 'draft'
-                                ? 'Brouillon'
-                                : 'Publiée'}
-                            </span>
-                          </div>
-                          <p>{message.body}</p>
-                          <div className="message-meta">
-                            <span>Priorité : {message.priority}</span>
-                            <span>
-                              {new Date(message.created_at).toLocaleDateString('fr-FR')}
-                            </span>
-                          </div>
-                        
-
-                        {message.status === 'published' && (
+                      <div className="alert-columns"><span>Titre</span><span>Priorit&eacute;</span><span>Statut</span><span>Date</span><span /></div>
+{filteredMessages.map((message) => (
+                        <details className="alert-row" key={message.id}>
+  <summary className="alert-summary">
+    <span className="alert-title">
+      <Bell size={15} strokeWidth={1.7} />
+      {message.title}
+    </span>
+    <span className={`alert-priority ${message.priority}`}>
+      {{ info: 'Information', important: 'Important', urgent: 'Urgent' }[message.priority]}
+    </span>
+    <span className={`message-status ${message.status}`}>
+      {message.status === 'draft' ? 'Brouillon' : 'Publiée'}
+    </span>
+    <span className="alert-date">
+      {new Date(message.created_at).toLocaleDateString('fr-FR')}
+    </span>
+  </summary>
+  <div className="alert-details">
+    <p>{message.body}</p>
+{message.status === 'published' && (
                           <div className="receipt-section">
                             <button
                               type="button"
@@ -1181,7 +1349,7 @@ function App() {
                                 className="targeting-toggle"
                                 onClick={() => void openTargeting(message.id)}
                               >
-                                
+
 {targetMessageId === message.id
                                   ? 'Fermer les destinataires'
                                   : 'Configurer les destinataires'}
@@ -1322,7 +1490,7 @@ function App() {
                               )}
                             </div>
                           )}
-                          </article>
+                          </div></details>
                       ))}
                     </div>
                   )}
@@ -1338,31 +1506,14 @@ function App() {
 
   return (
     <main className="login-layout">
-      <section className="login-aside">
-        <div className="brand brand-light">
-          <span className="brand-mark">A</span>
-          <span>Alert<span className="brand-accent">Platform</span></span>
-        </div>
 
-        <div className="aside-content">
-          <span className="aside-label">COMMUNICATION INTERNE</span>
-          <h1>La bonne information.<br />Au bon moment.</h1>
-          <p>
-            Pilotez vos communications internes depuis une seule
-            interface. Informez les bonnes équipes, sur les bons postes.
-          </p>
-        </div>
-
-        <div className="aside-footer">
-          Une plateforme pensée pour les entreprises.
-        </div>
-      </section>
 
       <section className="login-main">
         <div className="login-form-container">
-          <div className="login-mobile-brand">Alert Platform</div>
-          <div className="eyebrow">PORTAIL D’ADMINISTRATION</div>
-          <h2>Bienvenue.</h2>
+          <div className="login-brand">
+  <span className="brand-mark"><RadioTower size={22} strokeWidth={2} /></span>
+  <span>AlertPlatform</span>
+</div>
           <p className="login-description">
             Connectez-vous pour accéder à votre espace de travail.
           </p>
@@ -1400,7 +1551,7 @@ function App() {
 
             <button className="submit-button" type="submit" disabled={loading}>
               {loading ? 'Connexion en cours…' : 'Se connecter'}
-              {!loading && <span aria-hidden="true">→</span>}
+
             </button>
           </form>
 
@@ -1410,8 +1561,8 @@ function App() {
         </div>
 
         <div className="login-bottom">
-          © {new Date().getFullYear()} Alert Platform
-          <span>Administration sécurisée</span>
+          © {new Date(currentTime).getFullYear()} Alert Platform
+
         </div>
       </section>
     </main>
