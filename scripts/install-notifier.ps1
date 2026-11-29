@@ -14,8 +14,20 @@ if (-not (Test-Path $sourceExe)) {
 }
 
 # Arrêter le notifier avant la mise à jour.
-Get-Process AlertPlatform.Notifier -ErrorAction SilentlyContinue |
-    Stop-Process -Force
+$task = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+
+if ($task) {
+    Stop-ScheduledTask -TaskName $taskName
+}
+
+$processes = Get-Process AlertPlatform.Notifier -ErrorAction SilentlyContinue
+
+foreach ($process in $processes) {
+    Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+    $process.WaitForExit(10000) | Out-Null
+}
+
+Start-Sleep -Seconds 2
 
 New-Item -ItemType Directory -Force -Path $destination | Out-Null
 

@@ -1,4 +1,4 @@
-﻿using System.IO.Pipes;
+using System.IO.Pipes;
 using System.Text;
 using System.Text.Json;
 
@@ -49,38 +49,20 @@ public sealed partial class Form1 : Form
         var area = Screen.PrimaryScreen!.WorkingArea;
         Location = new Point(area.Right - Width - 20, area.Bottom - Height - 20);
 
-        Controls.Clear();
-
-        var label = new Label
-        {
-            Name = "MessageLabel",
-            Dock = DockStyle.Fill,
-            Text = "Alert Platform - En attente d'alertes...",
-            TextAlign = ContentAlignment.MiddleCenter,
-            Padding = new Padding(15),
-            Font = new Font("Segoe UI", 11)
-        };
-
-        Controls.Add(label);
+        InitializeNotificationUI();
 
         LoadSeen();
         LoadPendingConfirmations();
 
 
 
-        _hideTimer.Tick += (_, _) =>
-        {
-            _hideTimer.Stop();
-            Opacity = 0;
-            _displaying = false;
-            _ = ShowNextAsync();
-        };
+        _hideTimer.Tick += (_, _) => DismissNotification();
 
         _timer.Interval = 5000;
         _timer.Tick += async (_, _) => await PollAsync();
         _timer.Start();
 
-        Shown += async (_, _) => await PollAsync();
+        Shown += async (_, _) => { Hide(); await PollAsync(); };
     }
 
     private void LoadSeen()
@@ -247,19 +229,29 @@ public sealed partial class Form1 : Form
         var message = _pending.Dequeue();
         _queued.Remove(message.Id);
 
-        var label = Controls["MessageLabel"] as Label;
-        if (label is null)
-            return Task.CompletedTask;
+        UpdateNotificationUI(message);
 
-        label.Text = $"{message.Title}{Environment.NewLine}{Environment.NewLine}{message.Body}";
+        ShowNotificationOnTop();
 
-        Opacity = 1;
-        Show();
-        Activate();
 
         _displaying = true;
         _hideTimer.Stop();
-        _hideTimer.Start();
+
+        switch (message.Priority.ToLowerInvariant())
+        {
+            case "urgent":
+                break;
+
+            case "important":
+                _hideTimer.Interval = 30000;
+                _hideTimer.Start();
+                break;
+
+            default:
+                _hideTimer.Interval = 10000;
+                _hideTimer.Start();
+                break;
+        }
 
         // Confirmation uniquement après présentation de la notification.
         _pendingConfirmations.Add(message.Id);
