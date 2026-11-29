@@ -749,3 +749,56 @@ summary:focus-visible {
   font-size: 11px;
   color: #92929c;
 }
+
+/* Collaborators */
+.collaborator-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #85858f;
+}
+
+.messages-panel:has(.collaborators-table) .device-toolbar {
+  padding: 12px 16px;
+  font-size: 12px;
+  color: #71717a;
+}
+
+.collaborators-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+}
+
+.collaborators-table th {
+  padding: 12px 16px;
+  background: #f8f8f9;
+  color: #71717a;
+  font-size: 12px;
+  font-weight: 500;
+  border-top: 1px solid #e4e4e7;
+  border-bottom: 1px solid #e4e4e7;
+}
+
+.collaborators-table td {
+  padding: 16px;
+  border-bottom: 1px solid #e4e4e7;
+}
+
+.collaborators-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.collaborators-table tbody tr:hover {
+  background: #fafafa;
+}
+
+.collaborators-table th:first-child {
+  width: 40%;
+}
+
+.collaborators-table td:last-child {
+  color: #71717a;
+  font-size: 12px;
+}

@@ -92,7 +92,7 @@ app.post('/auth/login', async (req, res) => {
 
     const user = await meResponse.json();
 
-    if (!['owner', 'admin'].includes(user.role)) {
+    if (!['owner', 'admin', 'viewer'].includes(user.role)) {
       await apiRequest('/auth/logout', {
         method: 'POST',
         headers: {
@@ -235,7 +235,7 @@ app.get('/api/messages', async (req, res) => {
 
     const user = await authResponse.json();
 
-    if (!['owner', 'admin'].includes(user.role)) {
+    if (!['owner', 'admin', 'viewer'].includes(user.role)) {
       return res.status(403).json({
         detail: 'Administrator access required',
       });
@@ -289,7 +289,7 @@ app.get('/api/messages/:id/receipts', async (req, res) => {
     }
 
     const user = await authResponse.json();
-    if (!['owner', 'admin'].includes(user.role)) {
+    if (!['owner', 'admin', 'viewer'].includes(user.role)) {
       return res.status(403).json({ detail: 'Administrator access required' });
     }
 
@@ -426,7 +426,7 @@ async function listRecipients(req, res, endpoint) {
 
     const user = await authResponse.json();
 
-    if (!['owner', 'admin'].includes(user.role)) {
+    if (!['owner', 'admin', 'viewer'].includes(user.role)) {
       return res.status(403).json({
         detail: 'Administrator access required',
       });
@@ -573,7 +573,7 @@ async function groupMemberRequest(req, res, method) {
 
     const user = await authResponse.json();
 
-    if (!['owner', 'admin'].includes(user.role)) {
+    if (!['owner', 'admin'].includes(user.role) && !(method === 'GET' && user.role === 'viewer')) {
       return res.status(403).json({
         detail: 'Administrator access required',
       });
@@ -789,6 +789,76 @@ app.post('/api/messages/:id/publish', sameOrigin, async (req, res) => {
 // Servir l'application React compilée.
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distPath = path.resolve(__dirname, '../dist');
+
+// ALERT PLATFORM - USER MANAGEMENT
+async function userManagementRequest(req, res, method) {
+  res.set('Cache-Control', 'no-store');
+
+  const session = getSession(req);
+
+  if (!session) {
+    return res.status(401).json({
+      detail: 'Authentication required',
+    });
+  }
+
+  const id = req.params.id;
+
+  if (method === 'PATCH' &&
+      !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id || '')) {
+    return res.status(400).json({ detail: 'Invalid user ID' });
+  }
+
+  try {
+    const response = await apiRequest(
+      method === 'PATCH' ? `/users/${id}` : '/users',
+      {
+        method,
+        headers: {
+          Authorization: `Bearer ${session.token}`,
+          'Content-Type': 'application/json',
+        },
+        ...(method !== 'GET'
+          ? { body: JSON.stringify(req.body) }
+          : {}),
+      }
+    );
+
+    if (!response.ok) {
+      const status = [400, 401, 403, 404, 409, 422].includes(response.status)
+        ? response.status
+        : 502;
+
+      return res.status(status).json({
+        detail: {
+          400: 'Invalid request',
+          401: 'Authentication required',
+          403: 'Insufficient permissions',
+          404: 'User not found',
+          409: 'User conflict',
+          422: 'Invalid user data',
+          502: 'API unavailable',
+        }[status],
+      });
+    }
+
+    return res.status(response.status).json(await response.json());
+  } catch {
+    return res.status(502).json({ detail: 'API unavailable' });
+  }
+}
+
+app.get('/api/users', (req, res) => {
+  return userManagementRequest(req, res, 'GET');
+});
+
+app.post('/api/users', sameOrigin, (req, res) => {
+  return userManagementRequest(req, res, 'POST');
+});
+
+app.patch('/api/users/:id', sameOrigin, (req, res) => {
+  return userManagementRequest(req, res, 'PATCH');
+});
 
 app.use(express.static(distPath, { index: false }));
 

@@ -423,7 +423,7 @@ class DeviceResponse(BaseModel):
 @app.get("/devices", response_model=list[DeviceResponse],
     tags=["Appareils Windows"],
 )
-def devices_list(user=Depends(require_admin)):
+def devices_list(user=Depends(current_auth)):
     return list_devices(user["organization_id"])
 
 
@@ -786,7 +786,7 @@ def messages_list(user=Depends(current_auth)):
 )
 def messages_receipts(
     message_id: UUID,
-    user=Depends(require_admin),
+    user=Depends(current_auth),
 ):
     receipts = list_message_receipts(
         user["organization_id"],

@@ -1,3 +1,4 @@
+import Collaborators from './Collaborators'
 import { LayoutDashboard, Bell, Monitor, Layers, Users, LogOut, RadioTower, Search } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import './App.css'
@@ -48,7 +49,7 @@ function App() {
   const [loading, setLoading] = useState(false)
   const [checking, setChecking] = useState(true)
   const [error, setError] = useState('')
-  const [page, setPage] = useState<'overview' | 'messages' | 'devices' | 'groups'>('overview')
+  const [page, setPage] = useState<'overview' | 'messages' | 'devices' | 'groups' | 'users'>('overview')
   const [messages, setMessages] = useState<Message[]>([])
   const [alertSearch, setAlertSearch] = useState('')
   const [alertStatus, setAlertStatus] = useState<'all' | Message['status']>('all')
@@ -142,7 +143,7 @@ function App() {
       .then(async (response) => {
         if (response.ok) {
           const data: User = await response.json()
-          if (data.role === 'owner' || data.role === 'admin') {
+          if (['owner', 'admin', 'viewer'].includes(data.role)) {
             setUser(data)
           }
         }
@@ -693,7 +694,7 @@ function App() {
           response.status === 401
             ? 'Adresse e-mail ou mot de passe incorrect.'
             : response.status === 403
-              ? 'Accès réservé aux administrateurs.'
+              ? 'Accès réservé aux utilisateurs autorisés.'
               : 'Connexion indisponible. Veuillez réessayer.'
         )
       }
@@ -764,7 +765,12 @@ function App() {
             >
               <Layers size={17} strokeWidth={1.7} /> Groupes
             </button>
-          <div className="nav-item muted"><Users size={17} strokeWidth={1.7} /> Collaborateurs</div>
+          {['owner', 'admin'].includes(user.role) && (<><button
+  className={`nav-item nav-button ${page === 'users' ? 'active' : ''}`}
+  onClick={() => setPage('users')}
+>
+  <Users size={17} strokeWidth={1.7} /> Collaborateurs
+</button></>)}
 
           <div className="sidebar-bottom">
             <div className="account-email">{user.email}</div>
@@ -841,17 +847,17 @@ function App() {
       )}
     </div>
   </>
-) : page === 'groups' ? (
+) : page === 'users' ? (<Collaborators currentUser={user} />) : page === 'groups' ? (
             <>
               <div className="workspace-header">
   <h1>Groupes</h1>
-  <button className="create-message-button" onClick={() => {
+  {['owner', 'admin'].includes(user.role) && (<><button className="create-message-button" onClick={() => {
     setGroupsError('')
     setShowCreateGroup(true)
-  }}>+ Nouveau groupe</button>
+  }}>+ Nouveau groupe</button></>)}
 </div>
 
-              {showCreateGroup && (
+              {['owner', 'admin'].includes(user.role) && showCreateGroup && (
   <dialog
     className="draft-dialog"
     aria-labelledby="group-dialog-title"
@@ -965,7 +971,7 @@ function App() {
                                     {groupMembers.map((device) => (
                                       <div className="group-device-row" key={device.id}>
                                         <span className="device-name"><Monitor size={15} strokeWidth={1.7} />{device.hostname}</span>
-                                        <button
+                                        {['owner', 'admin'].includes(user.role) && (<><button
                                           type="button"
                                           disabled={groupMembersSaving}
                                           onClick={() => void changeGroupMember(
@@ -973,13 +979,13 @@ function App() {
                                           )}
                                         >
                                           Retirer
-                                        </button>
+                                        </button></>)}
                                       </div>
                                     ))}
                                   </div>
                                 )}
 
-                                <h4>Ajouter un ordinateur</h4>
+                                {['owner', 'admin'].includes(user.role) && (<><h4>Ajouter un ordinateur</h4>
 
                                 {availableDevices.filter(
                                   (device) => !groupMembers.some(
@@ -1008,7 +1014,7 @@ function App() {
                                         </div>
                                       ))}
                                   </div>
-                                )}
+                                )}</>)}
                               </>
                             )}
                           </div>
@@ -1082,7 +1088,7 @@ function App() {
           ) : (
             <>
               <div className="workspace-header"><h1>Alertes</h1><div className="messages-actions">
-                <button
+                {['owner', 'admin'].includes(user.role) && (<><button
                   type="button"
                   className="create-message-button"
                   onClick={() => {
@@ -1092,7 +1098,7 @@ function App() {
                   }}
                 >
                   {showCreate ? 'Annuler' : '+ Nouvelle alerte'}
-                </button>
+                </button></>)}
               </div></div>
 
               {draftSuccess && (
@@ -1101,7 +1107,7 @@ function App() {
                 </p>
               )}
 
-              {showCreate && (
+              {['owner', 'admin'].includes(user.role) && showCreate && (
                 <dialog
   className="draft-dialog"
   aria-labelledby="draft-dialog-title"
@@ -1342,7 +1348,7 @@ function App() {
                           </div>
                         )}
 
-                        {message.status === 'draft' && (
+                        {['owner', 'admin'].includes(user.role) && message.status === 'draft' && (
                             <div className="targeting-section">
                               <button
                                 type="button"
@@ -1556,7 +1562,7 @@ function App() {
           </form>
 
           <p className="login-help">
-            Accès réservé aux administrateurs de votre organisation.
+            Accès réservé aux utilisateurs autorisés de votre organisation.
           </p>
         </div>
 
