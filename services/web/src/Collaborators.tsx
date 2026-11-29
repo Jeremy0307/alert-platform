@@ -214,7 +214,7 @@ export default function Collaborators({ currentUser }: { currentUser: { id: stri
               onChange={event => setRole(event.target.value as 'admin' | 'viewer')}
             >
               <option value="admin">Administrateur</option>
-              <option value="viewer" disabled>Lecteur (bient&ocirc;t disponible)</option>
+              <option value="viewer">Lecteur</option>
             </select>
 
             {createError && (
@@ -260,7 +260,7 @@ export default function Collaborators({ currentUser }: { currentUser: { id: stri
             >
               <option value="owner">Propri&eacute;taire</option>
               <option value="admin">Administrateur</option>
-              <option value="viewer" disabled>Lecteur (bient&ocirc;t disponible)</option>
+              <option value="viewer">Lecteur</option>
             </select>
 
             <label htmlFor="edit-status">Statut du compte</label>

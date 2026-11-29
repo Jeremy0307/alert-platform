@@ -938,7 +938,7 @@ function App() {
                           >
                             {openGroupId === group.id
                               ? 'Fermer'
-                              : 'Gérer les ordinateurs'}
+                              : user.role === 'viewer' ? 'Voir les ordinateurs' : 'Gérer les ordinateurs'}
                           </button>
                         </div>
 
