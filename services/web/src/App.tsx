@@ -1,5 +1,5 @@
 import Collaborators from './Collaborators'
-import { LayoutDashboard, Bell, Monitor, Layers, Users, LogOut, RadioTower, Search } from 'lucide-react'
+import { LayoutDashboard, Bell, Monitor, Layers, Users, LogOut, Search } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import './App.css'
 import './theme.css'
@@ -736,7 +736,7 @@ function App() {
       <div className="dashboard">
         <aside className="sidebar">
           <div className="brand brand-light">
-            <span className="brand-mark"><RadioTower size={20} strokeWidth={2} /></span>
+            <span className="brand-mark"><img src="/logo.svg" alt="" /></span>
             <span>Alert<span className="brand-accent">Platform</span></span>
           </div>
 
@@ -1517,7 +1517,7 @@ function App() {
       <section className="login-main">
         <div className="login-form-container">
           <div className="login-brand">
-  <span className="brand-mark"><RadioTower size={22} strokeWidth={2} /></span>
+  <span className="brand-mark"><img src="/logo.svg" alt="" /></span>
   <span>AlertPlatform</span>
 </div>
           <p className="login-description">
