@@ -58,3 +58,13 @@ Un affichage confirmé ne constitue pas une preuve de lecture humaine.
 
 Ces interfaces ne doivent pas être exposées publiquement sans
 protection appropriée.
+
+## Regeneration
+
+With the API running, execute the following command from the repository root:
+
+```powershell
+python scripts/generate-api-docs.py --url http://127.0.0.1:8000
+```
+
+The script updates `openapi.json` and `ENDPOINTS.md` from the live OpenAPI specification.

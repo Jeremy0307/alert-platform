@@ -33,7 +33,7 @@ public sealed partial class Form1 : Form
         Interval = 10000
     };
 
-    public Form1()
+    public Form1(bool screenshotMode = false)
     {
         InitializeComponent();
 
@@ -50,6 +50,9 @@ public sealed partial class Form1 : Form
         Location = new Point(area.Right - Width - 20, area.Bottom - Height - 20);
 
         InitializeNotificationUI();
+
+        if (screenshotMode)
+            return;
 
         LoadSeen();
         LoadPendingConfirmations();

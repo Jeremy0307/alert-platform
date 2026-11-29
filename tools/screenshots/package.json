@@ -1,0 +1,13 @@
+{
+  "name": "alert-platform-screenshots",
+  "version": "1.0.0",
+  "description": "Automated screenshots for AlertPlatform",
+  "scripts": {
+    "capture": "node capture.cjs"
+  },
+  "type": "commonjs",
+  "devDependencies": {
+    "playwright": "^1.65.1"
+  },
+  "private": true
+}

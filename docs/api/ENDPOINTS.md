@@ -1,315 +1,318 @@
-# Alert Platform — Endpoints API
+# AlertPlatform - Endpoints API
 
 Version : 0.1.0
 
-Documentation générée depuis le contrat OpenAPI de FastAPI.
+Documentation generated from the FastAPI OpenAPI specification.
 
 ## GET `/health`
 
-**Opération :** Health
+**Operation :** Health
 
-**Authentification :** aucune déclaration Bearer dans OpenAPI
+**Authentification :** No Bearer authentication declared
 
 
-**Réponses documentées :** 200
+**HTTP responses :** 200
 
 ## GET `/health/db`
 
-**Opération :** Database Health
+**Operation :** Database Health
 
-**Authentification :** aucune déclaration Bearer dans OpenAPI
+**Authentification :** No Bearer authentication declared
 
 
-**Réponses documentées :** 200
+**HTTP responses :** 200
 
 ## POST `/auth/login`
 
-**Opération :** Login
+**Operation :** Connexion utilisateur
 
-**Authentification :** aucune déclaration Bearer dans OpenAPI
+**Authentification :** No Bearer authentication declared
 
-- Corps JSON : `#/components/schemas/LoginRequest`
+Authentifie un utilisateur et retourne un jeton de session avec sa date d'expiration.
 
-**Réponses documentées :** 200, 422
+- JSON body : `#/components/schemas/LoginRequest`
+
+**HTTP responses :** 200, 401, 422
 
 ## GET `/auth/me`
 
-**Opération :** Me
+**Operation :** Utilisateur connecte
 
-**Authentification :** Bearer déclaré dans OpenAPI
+**Authentification :** UserBearerAuth
+
+Retourne l'identifiant, l'organisation, l'adresse e-mail et le role de l'utilisateur authentifie.
 
 
-**Réponses documentées :** 200
+**HTTP responses :** 200, 401
 
 ## POST `/auth/logout`
 
-**Opération :** Logout
+**Operation :** Deconnexion utilisateur
 
-**Authentification :** Bearer déclaré dans OpenAPI
+**Authentification :** UserBearerAuth
+
+Revoque le jeton de session courant. Retourne une reponse vide en cas de succes.
 
 
-**Réponses documentées :** 204
+**HTTP responses :** 204, 401
 
 ## GET `/organizations/me`
 
-**Opération :** Organization Me
+**Operation :** Organization Me
 
-**Authentification :** Bearer déclaré dans OpenAPI
+**Authentification :** UserBearerAuth
 
 
-**Réponses documentées :** 200
+**HTTP responses :** 200
 
 ## GET `/users/me`
 
-**Opération :** Users Me
+**Operation :** Users Me
 
-**Authentification :** Bearer déclaré dans OpenAPI
+**Authentification :** UserBearerAuth
 
 
-**Réponses documentées :** 200
+**HTTP responses :** 200
 
 ## GET `/users`
 
-**Opération :** Users List
+**Operation :** Users List
 
-**Authentification :** Bearer déclaré dans OpenAPI
+**Authentification :** UserBearerAuth
 
 
-**Réponses documentées :** 200
+**HTTP responses :** 200
 
 ## POST `/users`
 
-**Opération :** Users Create
+**Operation :** Users Create
 
-**Authentification :** Bearer déclaré dans OpenAPI
+**Authentification :** UserBearerAuth
 
-- Corps JSON : `#/components/schemas/CreateUserRequest`
+- JSON body : `#/components/schemas/CreateUserRequest`
 
-**Réponses documentées :** 201, 422
+**HTTP responses :** 201, 422
 
 ## PATCH `/users/{user_id}`
 
-**Opération :** Users Update
+**Operation :** Users Update
 
-**Authentification :** Bearer déclaré dans OpenAPI
+**Authentification :** UserBearerAuth
 
-- Paramètre `user_id` (path)
-- Corps JSON : `#/components/schemas/UpdateUserRequest`
+- Parameter `user_id` (path)
+- JSON body : `#/components/schemas/UpdateUserRequest`
 
-**Réponses documentées :** 200, 422
+**HTTP responses :** 200, 422
 
 ## GET `/devices`
 
-**Opération :** Devices List
+**Operation :** Devices List
 
-**Authentification :** Bearer déclaré dans OpenAPI
+**Authentification :** UserBearerAuth
 
 
-**Réponses documentées :** 200
+**HTTP responses :** 200
 
 ## POST `/devices/enrollment-tokens`
 
-**Opération :** Devices Create Enrollment
+**Operation :** Devices Create Enrollment
 
-**Authentification :** Bearer déclaré dans OpenAPI
+**Authentification :** UserBearerAuth
 
-- Corps JSON : `#/components/schemas/CreateEnrollmentRequest`
+- JSON body : `#/components/schemas/CreateEnrollmentRequest`
 
-**Réponses documentées :** 201, 422
+**HTTP responses :** 201, 422
 
 ## POST `/devices/enroll`
 
-**Opération :** Devices Enroll
+**Operation :** Devices Enroll
 
-**Authentification :** aucune déclaration Bearer dans OpenAPI
+**Authentification :** No Bearer authentication declared
 
-- Corps JSON : `#/components/schemas/EnrollDeviceRequest`
+- JSON body : `#/components/schemas/EnrollDeviceRequest`
 
-**Réponses documentées :** 200, 422
+**HTTP responses :** 200, 422
 
 ## POST `/device/heartbeat`
 
-**Opération :** Device Heartbeat
+**Operation :** Device Heartbeat
 
-**Authentification :** Bearer déclaré dans OpenAPI
+**Authentification :** DeviceBearerAuth
 
 
-**Réponses documentées :** 200
+**HTTP responses :** 200
 
 ## DELETE `/devices/{device_id}/credential`
 
-**Opération :** Devices Revoke Credential
+**Operation :** Devices Revoke Credential
 
-**Authentification :** Bearer déclaré dans OpenAPI
+**Authentification :** UserBearerAuth
 
-- Paramètre `device_id` (path)
+- Parameter `device_id` (path)
 
-**Réponses documentées :** 204, 422
+**HTTP responses :** 204, 422
 
 ## GET `/device-groups`
 
-**Opération :** Device Groups List
+**Operation :** Device Groups List
 
-**Authentification :** Bearer déclaré dans OpenAPI
+**Authentification :** UserBearerAuth
 
 
-**Réponses documentées :** 200
+**HTTP responses :** 200
 
 ## POST `/device-groups`
 
-**Opération :** Device Groups Create
+**Operation :** Device Groups Create
 
-**Authentification :** Bearer déclaré dans OpenAPI
+**Authentification :** UserBearerAuth
 
-- Corps JSON : `#/components/schemas/CreateDeviceGroupRequest`
+- JSON body : `#/components/schemas/CreateDeviceGroupRequest`
 
-**Réponses documentées :** 201, 422
+**HTTP responses :** 201, 422
 
 ## GET `/device-groups/{group_id}`
 
-**Opération :** Device Groups Get
+**Operation :** Device Groups Get
 
-**Authentification :** Bearer déclaré dans OpenAPI
+**Authentification :** UserBearerAuth
 
-- Paramètre `group_id` (path)
+- Parameter `group_id` (path)
 
-**Réponses documentées :** 200, 422
+**HTTP responses :** 200, 422
 
 ## GET `/device-groups/{group_id}/devices`
 
-**Opération :** Group Devices List
+**Operation :** Group Devices List
 
-**Authentification :** Bearer déclaré dans OpenAPI
+**Authentification :** UserBearerAuth
 
-- Paramètre `group_id` (path)
+- Parameter `group_id` (path)
 
-**Réponses documentées :** 200, 422
+**HTTP responses :** 200, 422
 
 ## POST `/device-groups/{group_id}/devices`
 
-**Opération :** Group Devices Add
+**Operation :** Group Devices Add
 
-**Authentification :** Bearer déclaré dans OpenAPI
+**Authentification :** UserBearerAuth
 
-- Paramètre `group_id` (path)
-- Corps JSON : `#/components/schemas/AddGroupDeviceRequest`
+- Parameter `group_id` (path)
+- JSON body : `#/components/schemas/AddGroupDeviceRequest`
 
-**Réponses documentées :** 201, 422
+**HTTP responses :** 201, 422
 
 ## DELETE `/device-groups/{group_id}/devices/{device_id}`
 
-**Opération :** Group Devices Remove
+**Operation :** Group Devices Remove
 
-**Authentification :** Bearer déclaré dans OpenAPI
+**Authentification :** UserBearerAuth
 
-- Paramètre `group_id` (path)
-- Paramètre `device_id` (path)
+- Parameter `group_id` (path)
+- Parameter `device_id` (path)
 
-**Réponses documentées :** 204, 422
+**HTTP responses :** 204, 422
 
 ## GET `/messages`
 
-**Opération :** Messages List
+**Operation :** Messages List
 
-**Authentification :** Bearer déclaré dans OpenAPI
+**Authentification :** UserBearerAuth
 
 
-**Réponses documentées :** 200
+**HTTP responses :** 200
 
 ## POST `/messages`
 
-**Opération :** Messages Create
+**Operation :** Messages Create
 
-**Authentification :** Bearer déclaré dans OpenAPI
+**Authentification :** UserBearerAuth
 
-- Corps JSON : `#/components/schemas/CreateMessageRequest`
+- JSON body : `#/components/schemas/CreateMessageRequest`
 
-**Réponses documentées :** 201, 422
+**HTTP responses :** 201, 422
 
 ## GET `/messages/{message_id}/receipts`
 
-**Opération :** Messages Receipts
+**Operation :** Messages Receipts
 
-**Authentification :** Bearer déclaré dans OpenAPI
+**Authentification :** UserBearerAuth
 
-- Paramètre `message_id` (path)
+- Parameter `message_id` (path)
 
-**Réponses documentées :** 200, 422
+**HTTP responses :** 200, 422
 
 ## GET `/messages/{message_id}`
 
-**Opération :** Messages Get
+**Operation :** Messages Get
 
-**Authentification :** Bearer déclaré dans OpenAPI
+**Authentification :** UserBearerAuth
 
-- Paramètre `message_id` (path)
+- Parameter `message_id` (path)
 
-**Réponses documentées :** 200, 422
+**HTTP responses :** 200, 422
 
 ## PATCH `/messages/{message_id}`
 
-**Opération :** Messages Update
+**Operation :** Messages Update
 
-**Authentification :** Bearer déclaré dans OpenAPI
+**Authentification :** UserBearerAuth
 
-- Paramètre `message_id` (path)
-- Corps JSON : `#/components/schemas/UpdateMessageRequest`
+- Parameter `message_id` (path)
+- JSON body : `#/components/schemas/UpdateMessageRequest`
 
-**Réponses documentées :** 200, 422
+**HTTP responses :** 200, 422
 
 ## PUT `/messages/{message_id}/targets`
 
-**Opération :** Messages Configure Targets
+**Operation :** Messages Configure Targets
 
-**Authentification :** Bearer déclaré dans OpenAPI
+**Authentification :** UserBearerAuth
 
-- Paramètre `message_id` (path)
-- Corps JSON : `#/components/schemas/ConfigureMessageTargetsRequest`
+- Parameter `message_id` (path)
+- JSON body : `#/components/schemas/ConfigureMessageTargetsRequest`
 
-**Réponses documentées :** 200, 422
+**HTTP responses :** 200, 422
 
 ## POST `/messages/{message_id}/publish`
 
-**Opération :** Messages Publish
+**Operation :** Messages Publish
 
-**Authentification :** Bearer déclaré dans OpenAPI
+**Authentification :** UserBearerAuth
 
-- Paramètre `message_id` (path)
+- Parameter `message_id` (path)
 
-**Réponses documentées :** 200, 422
+**HTTP responses :** 200, 422
 
 ## GET `/device/messages`
 
-**Opération :** Device Messages
+**Operation :** Device Messages
 
-**Authentification :** Bearer déclaré dans OpenAPI
+**Authentification :** DeviceBearerAuth
 
 
-**Réponses documentées :** 200
+**HTTP responses :** 200
 
 ## POST `/device/messages/{message_id}/ack`
 
-**Opération :** Device Message Ack
+**Operation :** Device Message Ack
 
-**Authentification :** Bearer déclaré dans OpenAPI
+**Authentification :** DeviceBearerAuth
 
-- Paramètre `message_id` (path)
+- Parameter `message_id` (path)
 
-**Réponses documentées :** 200, 422
+**HTTP responses :** 200, 422
 
 ## POST `/device/messages/{message_id}/displayed`
 
-**Opération :** Device Message Displayed
+**Operation :** Device Message Displayed
 
-**Authentification :** Bearer déclaré dans OpenAPI
+**Authentification :** DeviceBearerAuth
 
-- Paramètre `message_id` (path)
+- Parameter `message_id` (path)
 
-**Réponses documentées :** 200, 422
+**HTTP responses :** 200, 422
 
-## Remarques
+## Notes
 
-Les codes de réponse ci-dessus proviennent du contrat OpenAPI.
-Les erreurs métier supplémentaires (401, 403, 404, 409, etc.)
-peuvent être retournées par les handlers sans être toutes
-déclarées explicitement dans le contrat.
+Additional business errors may be returned even when not explicitly declared in OpenAPI.

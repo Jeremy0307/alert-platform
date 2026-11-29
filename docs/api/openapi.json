@@ -2,11 +2,16 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Alert Platform API",
+    "summary": "API de gestion et de diffusion des alertes internes",
+    "description": "## Présentation\n\nAlert Platform permet aux organisations de diffuser des alertes vers leurs postes Windows et de suivre leur réception.\n\n## Fonctionnalités\n\n- Gestion des organisations et des utilisateurs\n- Authentification et contrôle des accès\n- Enrôlement et gestion des appareils Windows\n- Création et diffusion des messages\n- Ciblage des appareils et des groupes\n- Suivi des accusés de réception et d'affichage\n\n## Sécurité\n\nLes opérations protégées nécessitent une authentification. Les ressources sont isolées par organisation.",
     "version": "0.1.0"
   },
   "paths": {
     "/health": {
       "get": {
+        "tags": [
+          "Santé et supervision"
+        ],
         "summary": "Health",
         "operationId": "health_health_get",
         "responses": {
@@ -23,6 +28,9 @@
     },
     "/health/db": {
       "get": {
+        "tags": [
+          "Santé et supervision"
+        ],
         "summary": "Database Health",
         "operationId": "database_health_health_db_get",
         "responses": {
@@ -39,7 +47,11 @@
     },
     "/auth/login": {
       "post": {
-        "summary": "Login",
+        "tags": [
+          "Authentification"
+        ],
+        "summary": "Connexion utilisateur",
+        "description": "Authentifie un utilisateur et retourne un jeton de session avec sa date d'expiration.",
         "operationId": "login_auth_login_post",
         "requestBody": {
           "content": {
@@ -62,6 +74,9 @@
               }
             }
           },
+          "401": {
+            "description": "Identifiants invalides"
+          },
           "422": {
             "description": "Validation Error",
             "content": {
@@ -77,7 +92,11 @@
     },
     "/auth/me": {
       "get": {
-        "summary": "Me",
+        "tags": [
+          "Authentification"
+        ],
+        "summary": "Utilisateur connecte",
+        "description": "Retourne l'identifiant, l'organisation, l'adresse e-mail et le role de l'utilisateur authentifie.",
         "operationId": "me_auth_me_get",
         "responses": {
           "200": {
@@ -89,33 +108,46 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Authentification requise, session invalide ou expiree"
           }
         },
         "security": [
           {
-            "HTTPBearer": []
+            "UserBearerAuth": []
           }
         ]
       }
     },
     "/auth/logout": {
       "post": {
-        "summary": "Logout",
+        "tags": [
+          "Authentification"
+        ],
+        "summary": "Deconnexion utilisateur",
+        "description": "Revoque le jeton de session courant. Retourne une reponse vide en cas de succes.",
         "operationId": "logout_auth_logout_post",
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "401": {
+            "description": "Authentification requise, session invalide ou expiree"
           }
         },
         "security": [
           {
-            "HTTPBearer": []
+            "UserBearerAuth": []
           }
         ]
       }
     },
     "/organizations/me": {
       "get": {
+        "tags": [
+          "Organisations"
+        ],
         "summary": "Organization Me",
         "operationId": "organization_me_organizations_me_get",
         "responses": {
@@ -132,13 +164,16 @@
         },
         "security": [
           {
-            "HTTPBearer": []
+            "UserBearerAuth": []
           }
         ]
       }
     },
     "/users/me": {
       "get": {
+        "tags": [
+          "Utilisateurs"
+        ],
         "summary": "Users Me",
         "operationId": "users_me_users_me_get",
         "responses": {
@@ -155,13 +190,16 @@
         },
         "security": [
           {
-            "HTTPBearer": []
+            "UserBearerAuth": []
           }
         ]
       }
     },
     "/users": {
       "get": {
+        "tags": [
+          "Utilisateurs"
+        ],
         "summary": "Users List",
         "operationId": "users_list_users_get",
         "responses": {
@@ -182,11 +220,14 @@
         },
         "security": [
           {
-            "HTTPBearer": []
+            "UserBearerAuth": []
           }
         ]
       },
       "post": {
+        "tags": [
+          "Utilisateurs"
+        ],
         "summary": "Users Create",
         "operationId": "users_create_users_post",
         "requestBody": {
@@ -223,18 +264,21 @@
         },
         "security": [
           {
-            "HTTPBearer": []
+            "UserBearerAuth": []
           }
         ]
       }
     },
     "/users/{user_id}": {
       "patch": {
+        "tags": [
+          "Utilisateurs"
+        ],
         "summary": "Users Update",
         "operationId": "users_update_users__user_id__patch",
         "security": [
           {
-            "HTTPBearer": []
+            "UserBearerAuth": []
           }
         ],
         "parameters": [
@@ -285,6 +329,9 @@
     },
     "/devices": {
       "get": {
+        "tags": [
+          "Appareils Windows"
+        ],
         "summary": "Devices List",
         "operationId": "devices_list_devices_get",
         "responses": {
@@ -305,13 +352,16 @@
         },
         "security": [
           {
-            "HTTPBearer": []
+            "UserBearerAuth": []
           }
         ]
       }
     },
     "/devices/enrollment-tokens": {
       "post": {
+        "tags": [
+          "Appareils Windows"
+        ],
         "summary": "Devices Create Enrollment",
         "operationId": "devices_create_enrollment_devices_enrollment_tokens_post",
         "requestBody": {
@@ -348,13 +398,16 @@
         },
         "security": [
           {
-            "HTTPBearer": []
+            "UserBearerAuth": []
           }
         ]
       }
     },
     "/devices/enroll": {
       "post": {
+        "tags": [
+          "Appareils Windows"
+        ],
         "summary": "Devices Enroll",
         "operationId": "devices_enroll_devices_enroll_post",
         "requestBody": {
@@ -393,6 +446,9 @@
     },
     "/device/heartbeat": {
       "post": {
+        "tags": [
+          "Appareils Windows"
+        ],
         "summary": "Device Heartbeat",
         "operationId": "device_heartbeat_device_heartbeat_post",
         "responses": {
@@ -407,18 +463,21 @@
         },
         "security": [
           {
-            "HTTPBearer": []
+            "DeviceBearerAuth": []
           }
         ]
       }
     },
     "/devices/{device_id}/credential": {
       "delete": {
+        "tags": [
+          "Appareils Windows"
+        ],
         "summary": "Devices Revoke Credential",
         "operationId": "devices_revoke_credential_devices__device_id__credential_delete",
         "security": [
           {
-            "HTTPBearer": []
+            "UserBearerAuth": []
           }
         ],
         "parameters": [
@@ -452,6 +511,9 @@
     },
     "/device-groups": {
       "get": {
+        "tags": [
+          "Groupes d'appareils"
+        ],
         "summary": "Device Groups List",
         "operationId": "device_groups_list_device_groups_get",
         "responses": {
@@ -472,11 +534,14 @@
         },
         "security": [
           {
-            "HTTPBearer": []
+            "UserBearerAuth": []
           }
         ]
       },
       "post": {
+        "tags": [
+          "Groupes d'appareils"
+        ],
         "summary": "Device Groups Create",
         "operationId": "device_groups_create_device_groups_post",
         "requestBody": {
@@ -513,18 +578,21 @@
         },
         "security": [
           {
-            "HTTPBearer": []
+            "UserBearerAuth": []
           }
         ]
       }
     },
     "/device-groups/{group_id}": {
       "get": {
+        "tags": [
+          "Groupes d'appareils"
+        ],
         "summary": "Device Groups Get",
         "operationId": "device_groups_get_device_groups__group_id__get",
         "security": [
           {
-            "HTTPBearer": []
+            "UserBearerAuth": []
           }
         ],
         "parameters": [
@@ -565,11 +633,14 @@
     },
     "/device-groups/{group_id}/devices": {
       "get": {
+        "tags": [
+          "Groupes d'appareils"
+        ],
         "summary": "Group Devices List",
         "operationId": "group_devices_list_device_groups__group_id__devices_get",
         "security": [
           {
-            "HTTPBearer": []
+            "UserBearerAuth": []
           }
         ],
         "parameters": [
@@ -612,11 +683,14 @@
         }
       },
       "post": {
+        "tags": [
+          "Groupes d'appareils"
+        ],
         "summary": "Group Devices Add",
         "operationId": "group_devices_add_device_groups__group_id__devices_post",
         "security": [
           {
-            "HTTPBearer": []
+            "UserBearerAuth": []
           }
         ],
         "parameters": [
@@ -665,11 +739,14 @@
     },
     "/device-groups/{group_id}/devices/{device_id}": {
       "delete": {
+        "tags": [
+          "Groupes d'appareils"
+        ],
         "summary": "Group Devices Remove",
         "operationId": "group_devices_remove_device_groups__group_id__devices__device_id__delete",
         "security": [
           {
-            "HTTPBearer": []
+            "UserBearerAuth": []
           }
         ],
         "parameters": [
@@ -713,6 +790,9 @@
     },
     "/messages": {
       "get": {
+        "tags": [
+          "Alertes"
+        ],
         "summary": "Messages List",
         "operationId": "messages_list_messages_get",
         "responses": {
@@ -733,11 +813,14 @@
         },
         "security": [
           {
-            "HTTPBearer": []
+            "UserBearerAuth": []
           }
         ]
       },
       "post": {
+        "tags": [
+          "Alertes"
+        ],
         "summary": "Messages Create",
         "operationId": "messages_create_messages_post",
         "requestBody": {
@@ -774,18 +857,21 @@
         },
         "security": [
           {
-            "HTTPBearer": []
+            "UserBearerAuth": []
           }
         ]
       }
     },
     "/messages/{message_id}/receipts": {
       "get": {
+        "tags": [
+          "Réception des alertes"
+        ],
         "summary": "Messages Receipts",
         "operationId": "messages_receipts_messages__message_id__receipts_get",
         "security": [
           {
-            "HTTPBearer": []
+            "UserBearerAuth": []
           }
         ],
         "parameters": [
@@ -824,11 +910,14 @@
     },
     "/messages/{message_id}": {
       "get": {
+        "tags": [
+          "Alertes"
+        ],
         "summary": "Messages Get",
         "operationId": "messages_get_messages__message_id__get",
         "security": [
           {
-            "HTTPBearer": []
+            "UserBearerAuth": []
           }
         ],
         "parameters": [
@@ -867,11 +956,14 @@
         }
       },
       "patch": {
+        "tags": [
+          "Alertes"
+        ],
         "summary": "Messages Update",
         "operationId": "messages_update_messages__message_id__patch",
         "security": [
           {
-            "HTTPBearer": []
+            "UserBearerAuth": []
           }
         ],
         "parameters": [
@@ -922,11 +1014,14 @@
     },
     "/messages/{message_id}/targets": {
       "put": {
+        "tags": [
+          "Alertes"
+        ],
         "summary": "Messages Configure Targets",
         "operationId": "messages_configure_targets_messages__message_id__targets_put",
         "security": [
           {
-            "HTTPBearer": []
+            "UserBearerAuth": []
           }
         ],
         "parameters": [
@@ -975,11 +1070,14 @@
     },
     "/messages/{message_id}/publish": {
       "post": {
+        "tags": [
+          "Alertes"
+        ],
         "summary": "Messages Publish",
         "operationId": "messages_publish_messages__message_id__publish_post",
         "security": [
           {
-            "HTTPBearer": []
+            "UserBearerAuth": []
           }
         ],
         "parameters": [
@@ -1020,6 +1118,9 @@
     },
     "/device/messages": {
       "get": {
+        "tags": [
+          "Réception des alertes"
+        ],
         "summary": "Device Messages",
         "operationId": "device_messages_device_messages_get",
         "responses": {
@@ -1040,18 +1141,21 @@
         },
         "security": [
           {
-            "HTTPBearer": []
+            "DeviceBearerAuth": []
           }
         ]
       }
     },
     "/device/messages/{message_id}/ack": {
       "post": {
+        "tags": [
+          "Réception des alertes"
+        ],
         "summary": "Device Message Ack",
         "operationId": "device_message_ack_device_messages__message_id__ack_post",
         "security": [
           {
-            "HTTPBearer": []
+            "DeviceBearerAuth": []
           }
         ],
         "parameters": [
@@ -1092,11 +1196,14 @@
     },
     "/device/messages/{message_id}/displayed": {
       "post": {
+        "tags": [
+          "Réception des alertes"
+        ],
         "summary": "Device Message Displayed",
         "operationId": "device_message_displayed_device_messages__message_id__displayed_post",
         "security": [
           {
-            "HTTPBearer": []
+            "DeviceBearerAuth": []
           }
         ],
         "parameters": [
@@ -1567,13 +1674,21 @@
           "email": {
             "type": "string",
             "format": "email",
-            "title": "Email"
+            "title": "Email",
+            "description": "Adresse e-mail de l'utilisateur",
+            "examples": [
+              "user@example.com"
+            ]
           },
           "password": {
             "type": "string",
             "maxLength": 1024,
             "minLength": 1,
-            "title": "Password"
+            "title": "Password",
+            "description": "Mot de passe de l'utilisateur",
+            "examples": [
+              "ExamplePassword123!"
+            ]
           }
         },
         "type": "object",
@@ -1587,17 +1702,28 @@
         "properties": {
           "access_token": {
             "type": "string",
-            "title": "Access Token"
+            "title": "Access Token",
+            "description": "Jeton de session utilisateur",
+            "examples": [
+              "example-access-token"
+            ]
           },
           "token_type": {
             "type": "string",
             "title": "Token Type",
-            "default": "bearer"
+            "default": "bearer",
+            "examples": [
+              "bearer"
+            ]
           },
           "expires_at": {
             "type": "string",
             "format": "date-time",
-            "title": "Expires At"
+            "title": "Expires At",
+            "description": "Date d'expiration du jeton",
+            "examples": [
+              "2027-01-01T12:00:00Z"
+            ]
           }
         },
         "type": "object",
@@ -1905,8 +2031,14 @@
       }
     },
     "securitySchemes": {
-      "HTTPBearer": {
+      "UserBearerAuth": {
         "type": "http",
+        "description": "Pour les utilisateurs : utiliser le jeton access_token obtenu via POST /auth/login. Saisir uniquement le jeton, sans le prefixe Bearer.",
+        "scheme": "bearer"
+      },
+      "DeviceBearerAuth": {
+        "type": "http",
+        "description": "Jeton appareil obtenu lors de son enrolement, sans le prefixe Bearer.",
         "scheme": "bearer"
       }
     }
